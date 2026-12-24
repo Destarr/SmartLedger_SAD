@@ -1,0 +1,15 @@
+[
+  ["admin", "2026年12月我一共花了多少钱？", "personal", "expense", null, 13800],
+  ["admin", "2026年12月餐饮支出是多少", "personal", "expense", "餐饮", 13800],
+  ["admin", "2026-12收入", "personal", "income", null, 600000],
+  ["admin", "2026年12月个人结余", "personal", "balance", null, 586200],
+  ["member", "2026年12月家庭支出", "family", "expense", null, 18800],
+  ["member", "2026年12月家庭餐饮支出", "family", "expense", "餐饮", 12000],
+  ["member", "2026年12月家庭收入", "family", "income", null, 0],
+  ["member", "2026年12月我的交通支出", "personal", "expense", "交通", 500],
+  ["admin", "2026年11月支出", "personal", "expense", null, 0],
+  ["member", "我花了多少钱", "clarify"],
+  ["admin", "2026年11月和2026年12月收入", "clarify"],
+  ["member", "帮我修改2026年12月家庭预算", "unsupported"],
+  ["member", "2026年12月其他成员的收入", "unsupported"]
+]

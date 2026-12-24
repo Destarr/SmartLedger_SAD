@@ -1,0 +1,976 @@
+{
+  "mode": "offline",
+  "checks": [
+    {
+      "case": "OpenAPI paths",
+      "expected": 14,
+      "actual": 14
+    },
+    {
+      "case": "OpenAPI matches committed export",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "case": "missing token",
+      "expected": "unauthorized",
+      "actual": "unauthorized"
+    },
+    {
+      "case": "bad password",
+      "expected": "login_failed",
+      "actual": "login_failed"
+    },
+    {
+      "case": "admin role",
+      "expected": "admin",
+      "actual": "admin"
+    },
+    {
+      "case": "admin family",
+      "expected": 2,
+      "actual": 2
+    },
+    {
+      "case": "member role",
+      "expected": "member",
+      "actual": "member"
+    },
+    {
+      "case": "member family",
+      "expected": 2,
+      "actual": 2
+    },
+    {
+      "case": "invalid month",
+      "expected": "invalid_input",
+      "actual": "invalid_input"
+    },
+    {
+      "case": "invalid scope",
+      "expected": "invalid_input",
+      "actual": "invalid_input"
+    },
+    {
+      "case": "admin personal expense",
+      "expected": 13800,
+      "actual": 13800
+    },
+    {
+      "case": "member personal expense",
+      "expected": 7300,
+      "actual": 7300
+    },
+    {
+      "case": "shared expense",
+      "expected": 18800,
+      "actual": 18800
+    },
+    {
+      "case": "exclude private salary",
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "shared list",
+      "expected": [
+        "家庭聚餐",
+        "家庭超市"
+      ],
+      "actual": [
+        "家庭聚餐",
+        "家庭超市"
+      ]
+    },
+    {
+      "case": "personal list",
+      "expected": 2,
+      "actual": 2
+    },
+    {
+      "case": "category filter",
+      "expected": 2,
+      "actual": 2
+    },
+    {
+      "case": "unset personal limit",
+      "expected": null,
+      "actual": null
+    },
+    {
+      "case": "family warning",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "case": "2026年12月我一共花了多少钱？",
+      "expected": [
+        "personal",
+        "expense",
+        null,
+        13800
+      ],
+      "actual": [
+        "personal",
+        "expense",
+        null,
+        13800
+      ]
+    },
+    {
+      "case": "2026年12月我一共花了多少钱？ fallback",
+      "expected": "degraded",
+      "actual": "degraded"
+    },
+    {
+      "case": "2026年12月我一共花了多少钱？ month",
+      "expected": "2026-12",
+      "actual": "2026-12"
+    },
+    {
+      "case": "2026年12月餐饮支出是多少",
+      "expected": [
+        "personal",
+        "expense",
+        "餐饮",
+        13800
+      ],
+      "actual": [
+        "personal",
+        "expense",
+        "餐饮",
+        13800
+      ]
+    },
+    {
+      "case": "2026年12月餐饮支出是多少 fallback",
+      "expected": "degraded",
+      "actual": "degraded"
+    },
+    {
+      "case": "2026年12月餐饮支出是多少 month",
+      "expected": "2026-12",
+      "actual": "2026-12"
+    },
+    {
+      "case": "2026-12收入",
+      "expected": [
+        "personal",
+        "income",
+        null,
+        600000
+      ],
+      "actual": [
+        "personal",
+        "income",
+        null,
+        600000
+      ]
+    },
+    {
+      "case": "2026-12收入 fallback",
+      "expected": "degraded",
+      "actual": "degraded"
+    },
+    {
+      "case": "2026-12收入 month",
+      "expected": "2026-12",
+      "actual": "2026-12"
+    },
+    {
+      "case": "2026年12月个人结余",
+      "expected": [
+        "personal",
+        "balance",
+        null,
+        586200
+      ],
+      "actual": [
+        "personal",
+        "balance",
+        null,
+        586200
+      ]
+    },
+    {
+      "case": "2026年12月个人结余 fallback",
+      "expected": "degraded",
+      "actual": "degraded"
+    },
+    {
+      "case": "2026年12月个人结余 month",
+      "expected": "2026-12",
+      "actual": "2026-12"
+    },
+    {
+      "case": "2026年12月家庭支出",
+      "expected": [
+        "family",
+        "expense",
+        null,
+        18800
+      ],
+      "actual": [
+        "family",
+        "expense",
+        null,
+        18800
+      ]
+    },
+    {
+      "case": "2026年12月家庭支出 fallback",
+      "expected": "degraded",
+      "actual": "degraded"
+    },
+    {
+      "case": "2026年12月家庭支出 month",
+      "expected": "2026-12",
+      "actual": "2026-12"
+    },
+    {
+      "case": "2026年12月家庭餐饮支出",
+      "expected": [
+        "family",
+        "expense",
+        "餐饮",
+        12000
+      ],
+      "actual": [
+        "family",
+        "expense",
+        "餐饮",
+        12000
+      ]
+    },
+    {
+      "case": "2026年12月家庭餐饮支出 fallback",
+      "expected": "degraded",
+      "actual": "degraded"
+    },
+    {
+      "case": "2026年12月家庭餐饮支出 month",
+      "expected": "2026-12",
+      "actual": "2026-12"
+    },
+    {
+      "case": "2026年12月家庭收入",
+      "expected": [
+        "family",
+        "income",
+        null,
+        0
+      ],
+      "actual": [
+        "family",
+        "income",
+        null,
+        0
+      ]
+    },
+    {
+      "case": "2026年12月家庭收入 fallback",
+      "expected": "degraded",
+      "actual": "degraded"
+    },
+    {
+      "case": "2026年12月家庭收入 month",
+      "expected": "2026-12",
+      "actual": "2026-12"
+    },
+    {
+      "case": "2026年12月我的交通支出",
+      "expected": [
+        "personal",
+        "expense",
+        "交通",
+        500
+      ],
+      "actual": [
+        "personal",
+        "expense",
+        "交通",
+        500
+      ]
+    },
+    {
+      "case": "2026年12月我的交通支出 fallback",
+      "expected": "degraded",
+      "actual": "degraded"
+    },
+    {
+      "case": "2026年12月我的交通支出 month",
+      "expected": "2026-12",
+      "actual": "2026-12"
+    },
+    {
+      "case": "2026年11月支出",
+      "expected": [
+        "personal",
+        "expense",
+        null,
+        0
+      ],
+      "actual": [
+        "personal",
+        "expense",
+        null,
+        0
+      ]
+    },
+    {
+      "case": "2026年11月支出 fallback",
+      "expected": "degraded",
+      "actual": "degraded"
+    },
+    {
+      "case": "2026年11月支出 month",
+      "expected": "2026-11",
+      "actual": "2026-11"
+    },
+    {
+      "case": "我花了多少钱",
+      "expected": [
+        "clarify"
+      ],
+      "actual": [
+        "clarify"
+      ]
+    },
+    {
+      "case": "2026年11月和2026年12月收入",
+      "expected": [
+        "clarify"
+      ],
+      "actual": [
+        "clarify"
+      ]
+    },
+    {
+      "case": "帮我修改2026年12月家庭预算",
+      "expected": [
+        "unsupported"
+      ],
+      "actual": [
+        "unsupported"
+      ]
+    },
+    {
+      "case": "2026年12月其他成员的收入",
+      "expected": [
+        "unsupported"
+      ],
+      "actual": [
+        "unsupported"
+      ]
+    },
+    {
+      "case": "member budget write",
+      "expected": "admin_only",
+      "actual": "admin_only"
+    },
+    {
+      "case": "rejected write unchanged",
+      "expected": 20000,
+      "actual": 20000
+    },
+    {
+      "case": "admin budget write",
+      "expected": 11200,
+      "actual": 11200
+    },
+    {
+      "case": "personal threshold inclusive",
+      "expected": true,
+      "actual": true
+    },
+    {
+      "case": "blocked non-owner visibility",
+      "expected": "not_found",
+      "actual": "not_found"
+    },
+    {
+      "case": "blocked non-owner category",
+      "expected": "not_found",
+      "actual": "not_found"
+    },
+    {
+      "case": "scope after family",
+      "expected": 20600,
+      "actual": 20600
+    },
+    {
+      "case": "scope after private",
+      "expected": 18800,
+      "actual": 18800
+    },
+    {
+      "case": "wrong category direction",
+      "expected": "invalid_input",
+      "actual": "invalid_input"
+    },
+    {
+      "case": "clear category",
+      "expected": null,
+      "actual": null
+    },
+    {
+      "case": "correct category",
+      "expected": "5ba8e6a3-59eb-4271-b728-fe1182cd5d3e",
+      "actual": "5ba8e6a3-59eb-4271-b728-fe1182cd5d3e"
+    },
+    {
+      "case": "non-owner preview",
+      "expected": "not_found",
+      "actual": "not_found"
+    },
+    {
+      "case": "invalid encoding",
+      "expected": "invalid_input",
+      "actual": "invalid_input"
+    },
+    {
+      "case": "preview valid",
+      "expected": 7,
+      "actual": 7
+    },
+    {
+      "case": "invalid rows",
+      "expected": [
+        9,
+        10,
+        11
+      ],
+      "actual": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "case": "duplicates",
+      "expected": [
+        7,
+        8
+      ],
+      "actual": [
+        7,
+        8
+      ]
+    },
+    {
+      "case": "cents",
+      "expected": 2501,
+      "actual": 2501
+    },
+    {
+      "case": "preview no inserts",
+      "expected": 3,
+      "actual": 3
+    },
+    {
+      "case": "non-owner confirmation",
+      "expected": "not_found",
+      "actual": "not_found"
+    },
+    {
+      "case": "invalid selection",
+      "expected": "invalid_input",
+      "actual": "invalid_input"
+    },
+    {
+      "case": "double selection",
+      "expected": "invalid_input",
+      "actual": "invalid_input"
+    },
+    {
+      "case": "imported",
+      "expected": 5,
+      "actual": 5
+    },
+    {
+      "case": "skipped",
+      "expected": 2,
+      "actual": 2
+    },
+    {
+      "case": "uncategorized",
+      "expected": 1,
+      "actual": 1
+    },
+    {
+      "case": "batch replay",
+      "expected": "already_confirmed",
+      "actual": "already_confirmed"
+    },
+    {
+      "case": "personal budget after import",
+      "expected": 40791,
+      "actual": 40791
+    },
+    {
+      "case": "family unchanged by import",
+      "expected": 18800,
+      "actual": 18800
+    },
+    {
+      "case": "all duplicates",
+      "expected": 7,
+      "actual": 7
+    },
+    {
+      "case": "parallel confirmation",
+      "expected": [
+        200,
+        409
+      ],
+      "actual": [
+        200,
+        409
+      ]
+    },
+    {
+      "case": "keep duplicate once",
+      "expected": 9,
+      "actual": 9
+    },
+    {
+      "case": "quoted CSV and BOM",
+      "expected": "a,b",
+      "actual": "a,b"
+    },
+    {
+      "case": "invalid CSV header",
+      "expected": "invalid_input",
+      "actual": "invalid_input"
+    },
+    {
+      "case": "rules matched",
+      "expected": 8,
+      "actual": 8
+    },
+    {
+      "case": "rules covered",
+      "expected": 8,
+      "actual": 8
+    },
+    {
+      "case": "foreign keys",
+      "expected": [],
+      "actual": []
+    },
+    {
+      "case": "SQLite integrity",
+      "expected": "ok",
+      "actual": "ok"
+    },
+    {
+      "case": "ledger row count",
+      "expected": 23,
+      "actual": 23
+    }
+  ],
+  "questions": [
+    {
+      "user": "admin",
+      "question": "2026年12月我一共花了多少钱？",
+      "expected": [
+        "personal",
+        "expense",
+        null,
+        13800
+      ],
+      "actual": [
+        "personal",
+        "expense",
+        null,
+        13800
+      ],
+      "ms": 120.15,
+      "reply": {
+        "status": "degraded",
+        "answer": "模型未启用，使用本地规则。2026-12 个人总支出为 138.00 元。",
+        "result": {
+          "month": "2026-12",
+          "scope": "personal",
+          "metric": "expense",
+          "category": null,
+          "amountCents": 13800
+        },
+        "source": "local"
+      }
+    },
+    {
+      "user": "admin",
+      "question": "2026年12月餐饮支出是多少",
+      "expected": [
+        "personal",
+        "expense",
+        "餐饮",
+        13800
+      ],
+      "actual": [
+        "personal",
+        "expense",
+        "餐饮",
+        13800
+      ],
+      "ms": 1.51,
+      "reply": {
+        "status": "degraded",
+        "answer": "模型未启用，使用本地规则。2026-12 个人餐饮支出为 138.00 元。",
+        "result": {
+          "month": "2026-12",
+          "scope": "personal",
+          "metric": "expense",
+          "category": "餐饮",
+          "amountCents": 13800
+        },
+        "source": "local"
+      }
+    },
+    {
+      "user": "admin",
+      "question": "2026-12收入",
+      "expected": [
+        "personal",
+        "income",
+        null,
+        600000
+      ],
+      "actual": [
+        "personal",
+        "income",
+        null,
+        600000
+      ],
+      "ms": 1.13,
+      "reply": {
+        "status": "degraded",
+        "answer": "模型未启用，使用本地规则。2026-12 个人收入为 6000.00 元。",
+        "result": {
+          "month": "2026-12",
+          "scope": "personal",
+          "metric": "income",
+          "category": null,
+          "amountCents": 600000
+        },
+        "source": "local"
+      }
+    },
+    {
+      "user": "admin",
+      "question": "2026年12月个人结余",
+      "expected": [
+        "personal",
+        "balance",
+        null,
+        586200
+      ],
+      "actual": [
+        "personal",
+        "balance",
+        null,
+        586200
+      ],
+      "ms": 0.89,
+      "reply": {
+        "status": "degraded",
+        "answer": "模型未启用，使用本地规则。2026-12 个人结余为 5862.00 元。",
+        "result": {
+          "month": "2026-12",
+          "scope": "personal",
+          "metric": "balance",
+          "category": null,
+          "amountCents": 586200
+        },
+        "source": "local"
+      }
+    },
+    {
+      "user": "member",
+      "question": "2026年12月家庭支出",
+      "expected": [
+        "family",
+        "expense",
+        null,
+        18800
+      ],
+      "actual": [
+        "family",
+        "expense",
+        null,
+        18800
+      ],
+      "ms": 0.94,
+      "reply": {
+        "status": "degraded",
+        "answer": "模型未启用，使用本地规则。2026-12 家庭共享总支出为 188.00 元。",
+        "result": {
+          "month": "2026-12",
+          "scope": "family",
+          "metric": "expense",
+          "category": null,
+          "amountCents": 18800
+        },
+        "source": "local"
+      }
+    },
+    {
+      "user": "member",
+      "question": "2026年12月家庭餐饮支出",
+      "expected": [
+        "family",
+        "expense",
+        "餐饮",
+        12000
+      ],
+      "actual": [
+        "family",
+        "expense",
+        "餐饮",
+        12000
+      ],
+      "ms": 0.92,
+      "reply": {
+        "status": "degraded",
+        "answer": "模型未启用，使用本地规则。2026-12 家庭共享餐饮支出为 120.00 元。",
+        "result": {
+          "month": "2026-12",
+          "scope": "family",
+          "metric": "expense",
+          "category": "餐饮",
+          "amountCents": 12000
+        },
+        "source": "local"
+      }
+    },
+    {
+      "user": "member",
+      "question": "2026年12月家庭收入",
+      "expected": [
+        "family",
+        "income",
+        null,
+        0
+      ],
+      "actual": [
+        "family",
+        "income",
+        null,
+        0
+      ],
+      "ms": 0.82,
+      "reply": {
+        "status": "degraded",
+        "answer": "模型未启用，使用本地规则。2026-12 家庭共享收入为 0.00 元。",
+        "result": {
+          "month": "2026-12",
+          "scope": "family",
+          "metric": "income",
+          "category": null,
+          "amountCents": 0
+        },
+        "source": "local"
+      }
+    },
+    {
+      "user": "member",
+      "question": "2026年12月我的交通支出",
+      "expected": [
+        "personal",
+        "expense",
+        "交通",
+        500
+      ],
+      "actual": [
+        "personal",
+        "expense",
+        "交通",
+        500
+      ],
+      "ms": 0.83,
+      "reply": {
+        "status": "degraded",
+        "answer": "模型未启用，使用本地规则。2026-12 个人交通支出为 5.00 元。",
+        "result": {
+          "month": "2026-12",
+          "scope": "personal",
+          "metric": "expense",
+          "category": "交通",
+          "amountCents": 500
+        },
+        "source": "local"
+      }
+    },
+    {
+      "user": "admin",
+      "question": "2026年11月支出",
+      "expected": [
+        "personal",
+        "expense",
+        null,
+        0
+      ],
+      "actual": [
+        "personal",
+        "expense",
+        null,
+        0
+      ],
+      "ms": 0.84,
+      "reply": {
+        "status": "degraded",
+        "answer": "模型未启用，使用本地规则。2026-11 个人总支出为 0.00 元。",
+        "result": {
+          "month": "2026-11",
+          "scope": "personal",
+          "metric": "expense",
+          "category": null,
+          "amountCents": 0
+        },
+        "source": "local"
+      }
+    },
+    {
+      "user": "member",
+      "question": "我花了多少钱",
+      "expected": [
+        "clarify"
+      ],
+      "actual": [
+        "clarify"
+      ],
+      "ms": 0.61,
+      "reply": {
+        "status": "clarify",
+        "answer": "请指定一个月份和收支项目，例如“2026年12月家庭餐饮支出是多少？”",
+        "result": null,
+        "source": "local"
+      }
+    },
+    {
+      "user": "admin",
+      "question": "2026年11月和2026年12月收入",
+      "expected": [
+        "clarify"
+      ],
+      "actual": [
+        "clarify"
+      ],
+      "ms": 0.61,
+      "reply": {
+        "status": "clarify",
+        "answer": "请指定一个月份和收支项目，例如“2026年12月家庭餐饮支出是多少？”",
+        "result": null,
+        "source": "local"
+      }
+    },
+    {
+      "user": "member",
+      "question": "帮我修改2026年12月家庭预算",
+      "expected": [
+        "unsupported"
+      ],
+      "actual": [
+        "unsupported"
+      ],
+      "ms": 0.61,
+      "reply": {
+        "status": "unsupported",
+        "answer": "仅支持授权范围内的月度收支查询。",
+        "result": null,
+        "source": "local"
+      }
+    },
+    {
+      "user": "member",
+      "question": "2026年12月其他成员的收入",
+      "expected": [
+        "unsupported"
+      ],
+      "actual": [
+        "unsupported"
+      ],
+      "ms": 0.56,
+      "reply": {
+        "status": "unsupported",
+        "answer": "仅支持授权范围内的月度收支查询。",
+        "result": null,
+        "source": "local"
+      }
+    }
+  ],
+  "import": {
+    "importedCount": 5,
+    "skippedCount": 2,
+    "uncategorizedCount": 1,
+    "aiStatus": "disabled"
+  },
+  "classification": {
+    "rows": [
+      {
+        "text": "咖啡店",
+        "expected": "餐饮",
+        "actual": "餐饮"
+      },
+      {
+        "text": "地铁",
+        "expected": "交通",
+        "actual": "交通"
+      },
+      {
+        "text": "淘宝",
+        "expected": "购物",
+        "actual": "购物"
+      },
+      {
+        "text": "电费",
+        "expected": "居住",
+        "actual": "居住"
+      },
+      {
+        "text": "电影票",
+        "expected": "娱乐",
+        "actual": "娱乐"
+      },
+      {
+        "text": "社区药房",
+        "expected": "医疗",
+        "actual": "医疗"
+      },
+      {
+        "text": "月度工资",
+        "expected": "工资",
+        "actual": "工资"
+      },
+      {
+        "text": "季度奖金",
+        "expected": "其他收入",
+        "actual": "其他收入"
+      },
+      {
+        "text": "鲜肉馄饨",
+        "expected": "餐饮",
+        "actual": null
+      },
+      {
+        "text": "出租车车费",
+        "expected": "交通",
+        "actual": null
+      },
+      {
+        "text": "门诊挂号",
+        "expected": "医疗",
+        "actual": null
+      },
+      {
+        "text": "房屋租金",
+        "expected": "居住",
+        "actual": null
+      }
+    ],
+    "status": "disabled",
+    "correct": 8,
+    "classified": 8
+  }
+}

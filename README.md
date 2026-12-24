@@ -1,2 +1,52 @@
-# SmartLedger_SAD
-这是一个家庭简账软件的开发
+# SmartLedger · 家庭简账
+
+Assignment 3 的本地后端原型。使用 ASP.NET Core 10、EF Core SQLite，可选 DeepSeek。此分支提供 14 个 HTTP 接口、演示账本和测试，不含前端。
+
+## 快速启动
+
+安装 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)，在仓库根目录执行以下命令。第一次运行需要联网还原 NuGet 包。
+
+```sh
+dotnet run --project backend
+```
+
+macOS 和 Linux 也可使用 `./scripts/dotnet.sh run --project backend`。脚本优先使用仓库本地的 `.dotnet/`，其他情况使用系统 SDK。SDK 不随仓库提交。
+
+- 服务默认监听 `http://127.0.0.1:5080`。部分 Mac 的 5000 端口已被系统占用。前端 Vite 可将 `/api` 代理到 5080，或从 `http://localhost:5173` 和 `http://127.0.0.1:5173` 直接请求。
+- [运行中的 OpenAPI](http://127.0.0.1:5080/openapi/v1.json) 与 [可导入的规范文件](docs/openapi.json) 使用相同结构。根路径没有网页。
+- 启动时自动在 `backend/data/smartledger.db` 建表、填充种子。设置 `LEDGER_DB` 可另指定路径，相对路径以 backend 为基准。需要新账本时指定一个不存在的新文件。也可以停服后备份整个 data 目录并改名，再次启动。使用 EnsureCreated，修改表结构后需要重新建库。
+- DB Browser for SQLite 可只读打开该文件核对 Transactions 和 Budgets。运行服务不依赖 DB Browser 或 Apifox。
+
+## 前端联调
+
+两个合成账号的演示密码均为 `Demo123!`，仅限本机原型。选择 **2026 年 12 月** 查看固定数据。
+
+| 用户名 | 角色 | 个人收入 | 个人支出 | 家庭共享支出 |
+| --- | --- | ---: | ---: | ---: |
+| admin | 管理员 | 6000 元 | 138 元 | 188 元 |
+| member | 普通成员 | 0 元 | 73 元 | 188 元 |
+
+1. 在共享 Apifox 项目中导入 `docs/openapi.json`，环境地址设为 `http://127.0.0.1:5080`。后端更新后可用 `curl -fsS http://127.0.0.1:5080/openapi/v1.json -o docs/openapi.json` 重新导出再导入。
+2. 请求 `POST /api/auth/login`，JSON 为 `{"username":"admin","password":"Demo123!"}`。后续携带 `Authorization: Bearer <token>`。令牌 8 小时后或进程重启时失效。
+3. `GET /api/accounts` 和 `GET /api/categories` 返回数组，使用返回的 GUID。交易列表返回 `{rows}`。按 `month=2026-12&scope=personal` 或 `scope=family` 查询。个人含本人分享的交易，家庭只含明确共享给当前家庭的交易。仅记录所有者可改分类和可见性。金额单位为整数分。
+4. 使用 [demo.csv](samples/demo.csv) 和个人 accountId 以 multipart 上传。CSV 表头为 `date,description,amount,direction`，UTF-8，金额以元计，非负且最多两位小数，单批上限 1 MiB、500 行。预览只存批次，rows 含可选行，errors 含无效行。按账户、日期、描述、金额、方向标记重复候选。首次从干净库确认可传 `{"keepRowIds":[2,3,4,5,6]}`，跳过两条重复。skippedCount 只计未选有效行。重复确认返回 409。
+5. 交易默认私有。手动选类别时要匹配收支方向，传 `{"categoryId":null}` 恢复待分类。预算为月度总额，未设置时 limitCents 和 remainingCents 为 null。分类汇总仅含支出。家庭预算默认 200 元，预警线 80%，初始已用 94%。成员写家庭预算返回 403。
+6. 请求 `POST /api/ai/chat`，例如 `{"question":"2026年12月家庭餐饮支出是多少？"}`。初始结果为 120 元。只读查询支持单月总收入、总支出、结余和类别支出。范围默认个人，“本月”按服务器本地时间解析。status 为 ok、degraded、clarify 或 unsupported。界面应展示降级说明，result 为空时不显示金额。
+
+## 可选模型
+
+默认关闭。仅在后端进程设置 `DEEPSEEK_API_KEY`，可通过 `DEEPSEEK_MODEL` 覆盖默认模型 `deepseek-flash`。参见 [DeepSeek API](https://api-docs.deepseek.com/)。`.env.example` 仅为变量示例，程序不会自动读取 .env。不要把密钥提交到仓库或放到前端。
+
+配置密钥后会向第三方发送提问原文和候选条件，以及每批最多 20 条规则未命中的行号、描述与方向。请仅用合成数据，模型调用可能计费。模型无数据库访问能力，后端校验参数并从与报表相同的权限范围计算金额。8 秒超时，异常时尝试本地解析，无法判断则提示澄清。分类失败保留待分类。
+
+## 测试与范围
+
+```sh
+dotnet build backend
+python3 tests/check.py
+dotnet run --project tests
+```
+
+HTTP 测试需 Python 3.10+，自动启动随机回环端口和临时数据库，默认移除模型密钥。Windows 可用 `python`。仅当明确要用合成数据进行真实模型对照时，配置密钥后运行 `python3 tests/check.py --live --save live-results.json`。该命令记录实际输出，需另行检查模型命中和降级状态。详见 [实验记录](docs/POC.md) 与 [开发记录](docs/AI_DEVELOPMENT_LOG.md)。
+
+本地教学演示采用单进程内存令牌、预置单家庭、SQLite 和可重建库。未覆盖注册邀请、生产部署、生产并发、银行接入、支付、分摊或推送。请勿公开暴露演示服务。

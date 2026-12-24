@@ -1,0 +1,200 @@
+"""Run against an isolated ASP.NET process and a fresh disposable SQLite file."""
+import argparse
+import csv
+import io
+import json
+import os
+import sqlite3
+import subprocess
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLES = ROOT / "samples"
+parser = argparse.ArgumentParser()
+parser.add_argument("--live", action="store_true", help="send synthetic questions and descriptions to DeepSeek")
+parser.add_argument("--save", type=Path)
+args = parser.parse_args()
+report = {"mode": "deepseek-enabled" if args.live else "offline", "checks": [], "questions": []}
+tokens = {}
+
+
+def check(name, actual, expected):
+    report["checks"].append({"case": name, "expected": expected, "actual": actual})
+    if actual != expected:
+        raise AssertionError(f"{name}: {actual!r} != {expected!r}")
+
+
+def api(path, who="admin", body=None, method=None, status=200):
+    headers = {}
+    if who:
+        headers["Authorization"] = "Bearer " + tokens[who]
+    if isinstance(body, bytes):
+        headers["Content-Type"] = "multipart/form-data; boundary=LedgerBoundary"
+    elif body is not None:
+        headers["Content-Type"] = "application/json"
+        body = json.dumps(body).encode()
+    request = Request(base + "/api/" + path, body, headers, method=method)
+    try:
+        with urlopen(request, timeout=25) as resp:
+            code, data = resp.status, resp.read()
+    except HTTPError as e:
+        code, data = e.code, e.read()
+    if code != status and status is not None:
+        raise AssertionError(f"{path} HTTP {code}, expected {status}: {data[:300]!r}")
+    result = json.loads(data)
+    if code >= 400 and not (result.get("code") and result.get("message")):
+        raise AssertionError(f"invalid error response: {result}")
+    return result if status is not None else code
+
+
+def preview(data, who="admin", status=200):
+    body = (f'--LedgerBoundary\r\nContent-Disposition: form-data; name="accountId"\r\n\r\n{account}\r\n'
+            '--LedgerBoundary\r\nContent-Disposition: form-data; name="file"; filename="data.csv"\r\n'
+            'Content-Type: text/csv\r\n\r\n').encode() + data + b"\r\n--LedgerBoundary--\r\n"
+    return api("imports/preview", who, body, status=status)
+
+
+def confirm(batch, keep, who="admin", status=200):
+    return api("imports/" + batch["importId"] + "/confirm", who, {"keepRowIds": keep}, status=status)
+
+
+def run(db):
+    global account
+    with urlopen(base + "/openapi/v1.json", timeout=15) as response:
+        spec = json.load(response)
+    spec["servers"] = [{"url": "http://127.0.0.1:5080/"}]
+    check("OpenAPI paths", len(spec["paths"]), 14)
+    check("OpenAPI matches committed export", spec, json.loads((ROOT / "docs/openapi.json").read_text()))
+    report["checks"][-1].update(expected=True, actual=True)
+    check("missing token", api("auth/me", None, status=401)["code"], "unauthorized")
+    check("bad password", api("auth/login", None, {"username":"admin","password":"bad"}, status=401)["code"], "login_failed")
+    for user in ("admin", "member"):
+        tokens[user] = api("auth/login", None, {"username":user,"password":"Demo123!"})["token"]
+        check(user + " role", api("auth/me", user)["role"], user)
+        check(user + " family", len(api("family", user)["members"]), 2)
+    account = api("accounts")[0]["id"]
+    cats = {x["name"]: x["id"] for x in api("categories")}
+    names = {v:k for k,v in cats.items()}
+    tx = "transactions?month=2026-12"
+    family = "&scope=family"
+    total = "reports/summary?month=2026-12"
+    budget = "budgets?month=2026-12"
+    check("invalid month", api("budgets?month=2026-13", status=400)["code"], "invalid_input")
+    check("invalid scope", api(total + "&scope=all", status=400)["code"], "invalid_input")
+    check("admin personal expense", api(total)["expenseCents"], 13800)
+    check("member personal expense", api(total, "member")["expenseCents"], 7300)
+    check("shared expense", api(total+family, "member")["expenseCents"], 18800)
+    check("exclude private salary", api(total+family, "member")["incomeCents"], 0)
+    check("shared list", sorted(r["description"] for r in api(tx+family, "member")["rows"]), ["家庭聚餐", "家庭超市"])
+    check("personal list", len(api(tx, "member")["rows"]), 2)
+    check("category filter", len(api(tx+"&categoryId="+cats["餐饮"])["rows"]), 2)
+    check("unset personal limit", api(budget)["limitCents"], None)
+    check("family warning", api(budget+family,"member")["warning"], True)
+    for user, question, *expected in json.loads((SAMPLES / "questions.json").read_text()):
+        t0 = time.perf_counter()
+        reply = api("ai/chat", user, {"question":question})
+        ms = round((time.perf_counter() - t0) * 1000, 2)
+        result = reply["result"]
+        actual = [result[k] for k in ("scope","metric","category","amountCents")] if result else [reply["status"]]
+        report["questions"].append(dict(user=user, question=question, expected=expected, actual=actual, ms=ms, reply=reply))
+        if not args.live:
+            check(question, actual, expected)
+            if result:
+                check(question+" fallback", reply["status"], "degraded")
+                check(question+" month", result["month"], "2026-11" if "11月" in question else "2026-12")
+    setting = {"limitCents": 30000, "thresholdPercent": 80, "role":"admin"}
+    check("member budget write", api("budgets/family/2026-12","member",setting,"PUT",403)["code"], "admin_only")
+    check("rejected write unchanged", api(budget+family)["limitCents"], 20000)
+    check("admin budget write", api("budgets/family/2026-12","admin",setting,"PUT")["remainingCents"],11200)
+    check("personal threshold inclusive", api("budgets/personal/2026-12",body={"limitCents":17250,"thresholdPercent":80},method="PUT")["warning"], True)
+    own = next(x for x in api(tx)["rows"] if x["description"]=="食堂午饭")
+    path = "transactions/" + own["id"]
+    for op, payload in [("visibility", {"visibility":"family"}), ("category", {"categoryId":None})]:
+        check("blocked non-owner "+op,api(path+"/"+op,"member",payload,"PATCH",404)["code"],"not_found")
+    for visibility, expected in (("family",20600),("private",18800)):
+        api(path+"/visibility",body={"visibility":visibility},method="PATCH")
+        check("scope after "+visibility,api(total+family,"member")["expenseCents"],expected)
+    check("wrong category direction",api(path+"/category",body={"categoryId":cats["工资"]},method="PATCH",status=400)["code"],"invalid_input")
+    check("clear category",api(path+"/category",body={"categoryId":None},method="PATCH")["categoryId"],None)
+    check("correct category",api(path+"/category",body={"categoryId":cats["餐饮"]},method="PATCH")["categoryId"],cats["餐饮"])
+    data = (SAMPLES / "demo.csv").read_bytes()
+    check("non-owner preview",preview(data,"member",404)["code"],"not_found")
+    check("invalid encoding",preview(b"\xff",status=400)["code"],"invalid_input")
+    batch = preview(data)
+    check("preview valid",len(batch["rows"]),7)
+    check("invalid rows",[r["rowId"] for r in batch["errors"]],[9,10,11])
+    check("duplicates",[r["rowId"] for r in batch["rows"] if r["duplicate"]],[7,8])
+    check("cents",batch["rows"][0]["amountCents"],2501)
+    check("preview no inserts",len(api(tx)["rows"]),3)
+    check("non-owner confirmation",confirm(batch,[2],"member",404)["code"],"not_found")
+    check("invalid selection",confirm(batch,[9],status=400)["code"],"invalid_input")
+    check("double selection",confirm(batch,[2,2],status=400)["code"],"invalid_input")
+    result = confirm(batch,[2,3,4,5,6])
+    report["import"] = result
+    check("imported",result["importedCount"],5)
+    check("skipped",result["skippedCount"],2)
+    if not args.live:
+        check("uncategorized",result["uncategorizedCount"],1)
+    check("batch replay",confirm(batch,[2],status=409)["code"],"already_confirmed")
+    check("personal budget after import",api(budget)["usedCents"],40791)
+    check("family unchanged by import",api(total+family,"member")["expenseCents"],18800)
+    second = preview(data)
+    check("all duplicates",sum(x["duplicate"] for x in second["rows"]),7)
+    with ThreadPoolExecutor(2) as pool:
+        codes = list(pool.map(lambda _: confirm(second,[2],status=None),range(2)))
+    check("parallel confirmation",sorted(codes),[200,409])
+    check("keep duplicate once",len(api(tx)["rows"]),9)
+    check("quoted CSV and BOM",preview('\ufeffdate,description,amount,direction\n2026-12-31,"a,b",1.02,expense'.encode())["rows"][0]["description"],"a,b")
+    check("invalid CSV header",preview(b"bad",status=400)["code"],"invalid_input")
+    with (SAMPLES / "classification.csv").open() as f:
+        rows = list(csv.reader(f))
+    buf = io.StringIO()
+    csv.writer(buf).writerows(row[:4] for row in rows)
+    batch = preview(buf.getvalue().encode())
+    result = confirm(batch,[r["rowId"] for r in batch["rows"]])
+    predicted = {x["description"]:names.get(x["categoryId"]) for x in api(tx)["rows"]}
+    labels = [{"text":r[1],"expected":r[-1],"actual":predicted[r[1]]} for r in rows[1:]]
+    report["classification"] = dict(rows=labels,status=result["aiStatus"],
+        correct=sum(r["expected"]==r["actual"] for r in labels), classified=sum(r["actual"] is not None for r in labels))
+    if not args.live:
+        check("rules matched",report["classification"]["correct"],8)
+        check("rules covered",report["classification"]["classified"],8)
+    with sqlite3.connect(db) as conn:
+        check("foreign keys",conn.execute("pragma foreign_key_check").fetchall(),[])
+        check("SQLite integrity",conn.execute("pragma integrity_check").fetchone()[0],"ok")
+        check("ledger row count",conn.execute("select count(*) from Transactions").fetchone()[0],23)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Path(tmp) / "test.db"
+        env = dict(os.environ, LEDGER_DB=str(db), ASPNETCORE_URLS="http://127.0.0.1:0",
+                   Logging__LogLevel__Default="Warning", Logging__LogLevel__Microsoft__Hosting__Lifetime="Information")
+        if args.live and not env.get("DEEPSEEK_API_KEY"):
+            raise SystemExit("Set DEEPSEEK_API_KEY for --live")
+        if not args.live:
+            env.pop("DEEPSEEK_API_KEY", None)
+        env["Logging__LogLevel__Microsoft.Hosting.Lifetime"] = "Information"
+        dotnet = str(ROOT / "scripts/dotnet.sh") if os.name != "nt" else "dotnet"
+        proc = subprocess.Popen([dotnet, "bin/Debug/net10.0/SmartLedger.Api.dll"], cwd=ROOT/"backend",
+                                env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        try:
+            for line in proc.stdout:
+                if "Now listening on:" in line:
+                    base = line.split()[-1]
+                    break
+                print(line.strip())
+            else:
+                raise RuntimeError("server failed to start")
+            run(db)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=10)
+    print(len(report["checks"]), "checks passed", report["mode"])
+    if args.save:
+        args.save.write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n")

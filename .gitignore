@@ -15,3 +15,5 @@
 .DS_Store
 __pycache__/
 *.log
+live-results.json
+offline-results.json
