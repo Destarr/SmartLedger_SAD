@@ -1,0 +1,17 @@
+.dotnet/
+.cli/
+.env
+.env.*
+!.env.example
+**/bin/
+**/obj/
+**/data/
+*.db
+*.db-*
+*.sqlite*
+*.user
+*.suo
+.vs/
+.DS_Store
+__pycache__/
+*.log
