@@ -97,3 +97,7 @@ article{padding:24px;background:white;border:1px solid #e1eae4;border-radius:16p
   .bars small{font-size:11px}
   nav a{font-size:13px;padding:6px 4px}
 }
+
+nav { overflow-x:auto; }
+nav a { flex-shrink:0; }
+.budget-link { float:right; color:#126749; margin-left:10px; }

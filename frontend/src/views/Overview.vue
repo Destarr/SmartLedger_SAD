@@ -80,12 +80,13 @@ watch([scope,month],load,{immediate:true})
         </article>
       </div>
       <article id="budget">
-        <div class="line"><h2>{{ scope==='family'?'家庭':'个人' }}预算</h2><small v-if="data.budget.warning" class="warn">已达到预警线</small></div>
+        <RouterLink v-if="scope==='personal'" class="budget-link" to="/budget">设置预算 →</RouterLink>
+        <div class="line"><h2>{{ scope==='family'?'家庭':'个人' }}预算</h2><small v-if="data.budget.warning" class="warn">{{ (data.budget.remainingCents??0)<0?'已超支':'已达到预警线' }}</small></div>
         <p v-if="!data.budget.limitCents">本月尚未设置预算</p>
         <template v-else>
           <div class="line"><span>已用 {{ money(data.budget.usedCents) }} / {{ money(data.budget.limitCents) }}</span>{{ (100*data.budget.usedCents/data.budget.limitCents).toFixed(1) }}%</div>
           <div class="track"><div :style="{width:Math.min(100,100*data.budget.usedCents/data.budget.limitCents)+'%'}"></div></div>
-          <p>剩余 {{ money(data.budget.remainingCents??0) }}</p>
+          <p>{{ (data.budget.remainingCents??0)<0?'超支':'剩余' }} {{ money(Math.abs(data.budget.remainingCents??0)) }}</p>
         </template>
       </article>
       <article id="entries">

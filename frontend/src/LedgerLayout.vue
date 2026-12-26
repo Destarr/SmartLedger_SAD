@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useSession } from './stores/session'
 
-defineProps<{title:string; hideFilters?:boolean}>()
+defineProps<{title:string; hideFilters?:boolean; fixedScope?:boolean}>()
 const router = useRouter()
 const session = useSession()
 const {month,scope}=storeToRefs(session)
@@ -27,6 +27,7 @@ function move(n:number) {
       <RouterLink to="/" active-class="active"><i>▦</i>财务概览</RouterLink>
       <RouterLink to="/transactions" active-class="active"><i>☷</i>交易记录</RouterLink>
       <RouterLink to="/imports" active-class="active"><i>⇧</i>导入账单</RouterLink>
+      <RouterLink to="/budget" active-class="active"><i>◴</i>个人预算</RouterLink>
     </nav>
     <Landscape/>
   </aside>
@@ -34,7 +35,7 @@ function move(n:number) {
     <header><strong>家庭简账</strong><span>{{ session.user?.name }} · {{ session.user?.role==='admin'?'管理员':'成员' }}　<button @click="logout">退出登录</button></span></header>
     <div class="toolbar">
       <h1>{{ title }}</h1>
-      <div v-if="!hideFilters" class="switch"><button v-for="[key,label] in [['personal','个人'],['family','家庭']]" :key="key" :aria-pressed="scope===key" @click="scope=key">{{ label }}</button></div>
+      <div v-if="!hideFilters && !fixedScope" class="switch"><button v-for="[key,label] in [['personal','个人'],['family','家庭']]" :key="key" :aria-pressed="scope===key" @click="scope=key">{{ label }}</button></div>
       <div v-if="!hideFilters" class="date">
         <button aria-label="上个月" :disabled="!month" @click="move(-1)">‹</button>
         <input type="month" v-model="month" aria-label="账单月份" min="1900-01" max="2099-12">
