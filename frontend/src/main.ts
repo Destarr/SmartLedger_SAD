@@ -18,6 +18,7 @@ const router = createRouter({
     { path: '/imports', component: () => import('./views/Imports.vue') },
     { path: '/budget', component: () => import('./views/Budget.vue') },
     { path: '/family', component: () => import('./views/Family.vue') },
+    { path: '/advisor', component: () => import('./views/Advisor.vue') },
     { path: '/login', component: () => import('./views/Login.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
