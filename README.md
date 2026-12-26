@@ -37,6 +37,15 @@ macOS 和 Linux 也可使用 `./scripts/dotnet.sh run --project backend`。脚�
 
 默认关闭。仅在后端进程设置 `DEEPSEEK_API_KEY`，可通过 `DEEPSEEK_MODEL` 覆盖默认模型 `deepseek-flash`。参见 [DeepSeek API](https://api-docs.deepseek.com/)。`.env.example` 仅为变量示例，程序不会自动读取 .env。不要把密钥提交到仓库或放到前端。
 
+在 macOS 终端中，也可以在仓库根目录用以下命令配置和检查。密钥在提示出现后粘贴，终端不回显。脚本将明文密钥保存到 Git 已忽略的 `.env.local`，文件权限为 600。请勿将此文件打包分享。
+
+```sh
+python3 scripts/deepseek.py setup
+python3 scripts/deepseek.py check
+```
+
+check 只检查本地配置。先构建后端，再用 `python3 scripts/deepseek.py run` 启动启用模型的服务，或用 `python3 scripts/deepseek.py test` 在临时库运行真实对照组并保存到 `live-results.json`。这两个命令优先读取 `.env.local`，普通 `dotnet run` 不会读取该文件。重新执行 setup 可以更换密钥。
+
 配置密钥后会向第三方发送提问原文和候选条件，以及每批最多 20 条规则未命中的行号、描述与方向。请仅用合成数据，模型调用可能计费。模型无数据库访问能力，后端校验参数并从与报表相同的权限范围计算金额。8 秒超时，异常时尝试本地解析，无法判断则提示澄清。分类失败保留待分类。
 
 ## 测试与范围
@@ -48,5 +57,13 @@ dotnet run --project tests
 ```
 
 HTTP 测试需 Python 3.10+，自动启动随机回环端口和临时数据库，默认移除模型密钥。Windows 可用 `python`。仅当明确要用合成数据进行真实模型对照时，配置密钥后运行 `python3 tests/check.py --live --save live-results.json`。该命令记录实际输出，需另行检查模型命中和降级状态。详见 [实验记录](docs/POC.md) 与 [开发记录](docs/AI_DEVELOPMENT_LOG.md)。
+
+已用 setup 保存密钥时，在构建后执行以下三步。第二步会产生真实 API 请求。若问答全部降级或分类未使用模型，比较程序会提示证据不足。问答延迟按 9 个单月问题的端到端时间计算，另外 4 个澄清或拒绝用例单列。
+
+```sh
+python3 tests/check.py --save offline-results.json
+python3 scripts/deepseek.py test
+python3 tests/compare.py
+```
 
 本地教学演示采用单进程内存令牌、预置单家庭、SQLite 和可重建库。未覆盖注册邀请、生产部署、生产并发、银行接入、支付、分摊或推送。请勿公开暴露演示服务。

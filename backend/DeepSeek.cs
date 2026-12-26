@@ -25,9 +25,30 @@ class DeepSeek(HttpClient http, IConfiguration config, ILogger<DeepSeek> log)
                     new { role = "user", content = JsonSerializer.Serialize(input, Json) }
                 }
             });
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
             using var response = await http.SendAsync(req, ct);
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+            {
+                log.LogWarning("模型服务返回 HTTP {Status}，启用本地降级", (int)response.StatusCode);
+                return null;
+            }
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            // Only transport metadata, never keys, prompts, descriptions or generated text.
+            if (log.IsEnabled(LogLevel.Information))
+            {
+                var root = json.RootElement;
+                var metadata = new {
+                    operation = typeof(T).Name,
+                    status = (int)response.StatusCode,
+                    ms = Math.Round(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds, 2),
+                    model = root.TryGetProperty("model", out var model) && model.ValueKind == JsonValueKind.String
+                        ? model.GetString() : null,
+                    tokens = root.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object
+                        && usage.TryGetProperty("total_tokens", out var total) && total.ValueKind == JsonValueKind.Number
+                        && total.TryGetInt32(out var count) ? (int?)count : null
+                };
+                log.LogInformation("ModelCall {Metadata}", JsonSerializer.Serialize(metadata));
+            }
             var content = json.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
             return content == null ? null : JsonSerializer.Deserialize<T>(content, Json);
         }
@@ -35,7 +56,8 @@ class DeepSeek(HttpClient http, IConfiguration config, ILogger<DeepSeek> log)
             e is HttpRequestException or OperationCanceledException or JsonException or KeyNotFoundException
                 or IndexOutOfRangeException or InvalidOperationException or FormatException)
         {
-            log.LogWarning("模型不可用，启用本地降级 ({Error})", e.GetType().Name);
+            log.LogWarning("模型不可用，启用本地降级 ({Error})",
+                e is HttpRequestException requestError ? requestError.HttpRequestError.ToString() : e.GetType().Name);
             return null;
         }
     }
