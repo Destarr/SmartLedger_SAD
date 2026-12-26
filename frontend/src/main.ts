@@ -1,0 +1,37 @@
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+import { createRouter, createWebHistory, RouterView } from 'vue-router'
+import { api } from './api/client'
+import { useSession } from './stores/session'
+import 'element-plus/theme-chalk/base.css'
+import 'element-plus/theme-chalk/el-button.css'
+import './style.css'
+
+const app = createApp(RouterView)
+app.use(createPinia())
+const session = useSession()
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', component: () => import('./views/Overview.vue') },
+    { path: '/login', component: () => import('./views/Login.vue') },
+    { path: '/:pathMatch(.*)*', redirect: '/' }
+  ]
+})
+router.beforeEach(to => {
+  if (!session.token && to.path !== '/login') return '/login'
+  if (session.token && to.path === '/login') return '/'
+})
+api.interceptors.request.use(config => {
+  if (session.token) config.headers.Authorization = 'Bearer ' + session.token
+  return config
+})
+api.interceptors.response.use(response => response, error => {
+  if (error.response?.status === 401 && session.token &&
+      error.config?.headers.Authorization === 'Bearer ' + session.token) {
+    session.logout()
+    void router.replace('/login')
+  }
+  return Promise.reject(error)
+})
+app.use(router).mount('#app')

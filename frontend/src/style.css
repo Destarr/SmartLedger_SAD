@@ -1,0 +1,20 @@
+:root {
+  font: 16px/1.6 system-ui, "Microsoft YaHei", sans-serif;
+  color: #123b31;
+  background: #eff5f1;
+  --el-color-primary: #14684d;
+}
+body { margin: 0; padding: 6vh 5vw; }
+main { margin: auto; max-width: 920px; }
+.login { margin-top: 7vh; max-width: 360px; padding: clamp(24px,5vw,48px); background: white; border-radius: 18px; }
+strong { color: #14684d; font-size: 20px; }
+h1 { margin: 32px 0 8px; font-size: 28px; }
+form, label, dl { display: grid; gap: 20px; }
+label { gap: 6px; }
+input { font: inherit; padding: 9px; border: 1px solid #a9beb7; border-radius: 6px; min-width: 0; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+button { cursor: pointer; color: #14684d; border: none; background: none; font: inherit; }
+dl { grid-template-columns: repeat(auto-fit,minmax(215px,1fr)); }
+dl div { background: white; padding: 24px; border-radius: 14px; }
+dd { margin: 10px 0 0; font-size: 26px; font-weight: 600; }
+[role=alert] { color: #a43118; }

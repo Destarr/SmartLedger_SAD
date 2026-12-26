@@ -1,6 +1,6 @@
 # SmartLedger · 家庭简账
 
-Assignment 3 的本地后端原型。使用 ASP.NET Core 10、EF Core SQLite，可选 DeepSeek。此分支提供 14 个 HTTP 接口、演示账本和测试，不含前端。
+Assignment 3 的本地后端原型。使用 ASP.NET Core 10、EF Core SQLite，可选 DeepSeek。此分支提供 14 个 HTTP 接口、演示账本、测试和前端起始页。
 
 ## 快速启动
 
@@ -16,6 +16,18 @@ macOS 和 Linux 也可使用 `./scripts/dotnet.sh run --project backend`。脚�
 - [运行中的 OpenAPI](http://127.0.0.1:5080/openapi/v1.json) 与 [可导入的规范文件](docs/openapi.json) 使用相同结构。根路径没有网页。
 - 启动时自动在 `backend/data/smartledger.db` 建表、填充种子。设置 `LEDGER_DB` 可另指定路径，相对路径以 backend 为基准。需要新账本时指定一个不存在的新文件。也可以停服后备份整个 data 目录并改名，再次启动。使用 EnsureCreated，修改表结构后需要重新建库。
 - DB Browser for SQLite 可只读打开该文件核对 Transactions 和 Budgets。运行服务不依赖 DB Browser 或 Apifox。
+
+## 启动前端
+
+先保持后端在 5080 运行。第二个终端从仓库根目录执行以下命令，已用 Node.js 24.18.1 和 npm 11.16.0 验证。首次安装或锁文件更新时执行 npm ci。
+
+~~~sh
+cd frontend
+npm ci
+npm run dev
+~~~
+
+打开 http://127.0.0.1:5173 ，Vite 将 /api 代理到后端。当前支持登录、2026 年 12 月个人收支概览和退出，刷新需重新登录。其余页面待开发。在 frontend 运行 npm run build 做类型检查与生产构建。
 
 ## 前端联调
 
