@@ -14,6 +14,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: () => import('./views/Overview.vue') },
+    { path: '/transactions', component: () => import('./views/Transactions.vue') },
     { path: '/login', component: () => import('./views/Login.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]

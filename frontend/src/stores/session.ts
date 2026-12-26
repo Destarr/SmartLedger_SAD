@@ -10,7 +10,7 @@ interface User {
 }
 
 export const useSession = defineStore('session', {
-  state: () => ({ token: '', user: null as User | null }),
+  state: () => ({ token: '', month: '2026-12', scope: 'personal', user: null as User | null }),
   actions: {
     async login(username: string, password: string) {
       const { data } = await api.post<{ token: string; user: User }>('/auth/login', { username, password })
