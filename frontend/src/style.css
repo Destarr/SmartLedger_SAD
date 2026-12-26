@@ -1,20 +1,99 @@
-:root {
-  font: 16px/1.6 system-ui, "Microsoft YaHei", sans-serif;
-  color: #123b31;
-  background: #eff5f1;
-  --el-color-primary: #14684d;
+*{box-sizing:border-box}
+:root{font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:#173a31;background:#f4f7f5;--el-color-primary:#126749;--el-color-primary-light-3:#238164}
+body,h1,h2,p{margin:0}
+button,input{font:inherit;color:inherit;min-width:0}
+button{background:none;border:none;cursor:pointer;color:#126749}
+button:hover,summary:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #ddac53;outline-offset:2px}
+small,p,details{color:#587066;font-size:14px}
+[role=alert]{color:#9f351e}
+.brand,header,.line,.toolbar,.date,.switch,.entry,nav a{display:flex;align-items:center}
+.brand{font-weight:700;letter-spacing:-.7px;font-size:21px;gap:10px;color:white}
+.land{width:100%;position:absolute;bottom:0;left:0;pointer-events:none}
+.poster,aside{background:#0d392f;color:white;position:relative;overflow:hidden}
+.welcome{display:grid;grid-template-columns:1fr 1fr;min-height:100dvh;background:white}
+.poster{padding:7vh 6vw}
+.poster h2{font-size:clamp(36px,4vw,80px);line-height:1.3;margin-top:10vh;position:relative;z-index:1}
+.poster .land{max-height:57vh;object-fit:cover}
+.login{width:min(360px,80%);margin:auto;padding:40px 0}
+.login small{font-weight:bold;color:#147654}
+.login h1{margin:8px 0 32px;font-size:30px}
+form,label{display:grid;gap:23px}
+label{gap:8px}
+label input{padding:12px;border:1px solid #cad8d1;border-radius:9px;width:100%}
+.password{position:relative}
+.password input{padding-right:60px}
+.password button{position:absolute;right:10px;bottom:13px}
+form .el-button{height:48px;border-radius:9px;font-size:16px}
+details{margin-top:24px}
+summary{cursor:pointer;margin-bottom:8px}
+aside{width:225px;position:fixed;inset:0 auto 0 0;padding:32px 18px}
+aside .brand{padding-left:8px}
+aside .land{opacity:.65}
+nav{margin-top:54px;position:relative;z-index:1}
+nav a{color:#dbebe4;text-decoration:none;gap:16px;padding:12px 18px;margin-bottom:7px;border-radius:9px}
+nav a:hover,nav .active{background:#245948;color:white}
+i{font-style:normal;font-size:21px;line-height:1}
+.dashboard{margin-left:225px;padding:0 clamp(22px,4vw,76px) 60px;max-width:1600px}
+header,.line{justify-content:space-between;gap:10px}
+header{height:74px;border-bottom:1px solid #dde6e1;font-size:14px}
+.toolbar{gap:14px;margin:32px 0 24px;flex-wrap:wrap}
+h1{font-size:28px;margin-right:auto}
+h2{font-size:18px}
+.date,.switch{background:white;padding:4px;border-radius:10px;border:1px solid #dfe7e2}
+.switch button{padding:5px 15px;border-radius:7px}
+[aria-pressed=true]{background:#16664e;color:white}
+.date input{border:none;background:white}
+.date button{font-size:23px;line-height:32px;width:32px}
+.metrics,.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.charts{grid-template-columns:repeat(2,minmax(0,1fr));margin:20px 0}
+article{padding:24px;background:white;border:1px solid #e1eae4;border-radius:16px;box-shadow:0 3px 10px #163c2804;overflow-wrap:anywhere}
+.metrics article{color:#516960}
+.metrics b{display:block;font-size:clamp(22px,2.25vw,36px);letter-spacing:-.7px;margin-top:18px;color:#103c30;font-variant-numeric:tabular-nums}
+.metrics i{float:right;background:#e2f4ea;color:#167652;border-radius:50%;padding:6px;margin-top:-4px}
+.metrics article:nth-child(2) i,.warn{background:#fff0dd;color:#924b11}
+.metrics article:last-child{background:#125642;color:#e0f6e4}
+.metrics article:last-child b{color:white}
+.metrics article:last-child i{background:#c9f49c}
+.category,.bars,article p,#budget h2{margin-top:18px}
+.track{height:9px;border-radius:8px;background:#eff4f0;margin-top:9px;overflow:hidden}
+.track div{height:100%;background:#157358;border-radius:inherit}
+.bars{display:flex;height:180px;align-items:end;text-align:center;color:#53655d}
+.bars>div{width:25%;font-size:13px}
+.bars small{font-size:12px}
+.bar{background:#9ac6af;width:48%;margin:9px auto;border-radius:7px 7px 0 0;min-height:2px}
+.bars>div:last-child .bar{background:#157358}
+#budget h2{margin:0}
+#budget>.line:first-child,#entries h2{margin-bottom:16px}
+.warn{padding:4px 10px;border-radius:6px}
+#entries{margin-top:20px}
+.entry{gap:18px;padding:14px 0;border-top:1px solid #ecf0ed}
+.entry span{flex:1}
+.entry strong,.entry small{flex-shrink:0}
+@media(max-width:1000px){
+  aside{width:100%;position:relative;padding:18px}
+  aside .land{display:none}
+  nav{margin-top:15px;display:flex;justify-content:space-between}
+  nav a{margin:0;padding:7px;font-size:14px}
+  nav i{display:none}
+  .dashboard{margin:0}
 }
-body { margin: 0; padding: 6vh 5vw; }
-main { margin: auto; max-width: 920px; }
-.login { margin-top: 7vh; max-width: 360px; padding: clamp(24px,5vw,48px); background: white; border-radius: 18px; }
-strong { color: #14684d; font-size: 20px; }
-h1 { margin: 32px 0 8px; font-size: 28px; }
-form, label, dl { display: grid; gap: 20px; }
-label { gap: 6px; }
-input { font: inherit; padding: 9px; border: 1px solid #a9beb7; border-radius: 6px; min-width: 0; }
-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; }
-button { cursor: pointer; color: #14684d; border: none; background: none; font: inherit; }
-dl { grid-template-columns: repeat(auto-fit,minmax(215px,1fr)); }
-dl div { background: white; padding: 24px; border-radius: 14px; }
-dd { margin: 10px 0 0; font-size: 26px; font-weight: 600; }
-[role=alert] { color: #a43118; }
+@media(max-width:740px){
+  .welcome,.metrics,.charts{grid-template-columns:1fr}
+  .welcome{display:block}
+  .poster{padding:26px 10vw;height:160px}
+  .poster h2{display:none}
+  .poster .land{width:185px;left:auto;right:0}
+  .dashboard{padding:0 14px 36px}
+  .toolbar{margin:20px 0;gap:10px}
+  h1{font-size:24px}
+  header{font-size:13px;height:56px}
+  article{padding:18px}
+  .metrics,.charts{gap:12px}
+  .metrics article{display:flex;align-items:center;gap:12px}
+  .metrics b{margin:0 0 0 auto;font-size:20px}
+  .metrics i{order:-1;margin:0}
+  .entry{gap:9px}
+  .bars small{font-size:11px}
+  nav a{font-size:13px;padding:6px 4px}
+}
