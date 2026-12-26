@@ -1,5 +1,6 @@
 """Run against an isolated ASP.NET process and a fresh disposable SQLite file."""
 import argparse
+from contextlib import closing
 import csv
 import io
 import json
@@ -166,7 +167,7 @@ def run(db):
     if not args.live:
         check("rules matched",report["classification"]["correct"],8)
         check("rules covered",report["classification"]["classified"],8)
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn:
         check("foreign keys",conn.execute("pragma foreign_key_check").fetchall(),[])
         check("SQLite integrity",conn.execute("pragma integrity_check").fetchone()[0],"ok")
         check("ledger row count",conn.execute("select count(*) from Transactions").fetchone()[0],23)

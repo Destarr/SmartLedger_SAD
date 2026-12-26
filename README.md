@@ -1,6 +1,6 @@
 # SmartLedger · 家庭简账
 
-Assignment 3 的本地后端原型。使用 ASP.NET Core 10、EF Core SQLite，可选 DeepSeek。此分支提供 14 个 HTTP 接口、演示账本、测试和前端起始页。
+Assignment 3 的本地 Web 原型。使用 Vue 3、TypeScript、ASP.NET Core 10、EF Core SQLite，可选 DeepSeek。此分支提供 14 个 HTTP 接口、演示账本、测试和七个前端页面。
 
 ## 快速启动
 
@@ -27,7 +27,7 @@ npm ci
 npm run dev
 ~~~
 
-打开 http://127.0.0.1:5173 ，Vite 将 /api 代理到后端。当前支持登录、月份选择、个人与家庭概览、支出分类及趋势、个人预算设置与用量、家庭协作与家庭预算、CSV 上传预览与确认导入、交易搜索与筛选、分类修正、共享设置和退出，刷新需重新登录。其余页面待开发。在 frontend 运行 npm run build 做类型检查与生产构建。
+打开 http://127.0.0.1:5173 ，Vite 将 /api 代理到后端。当前支持登录、月份选择、个人与家庭概览、支出分类及趋势、个人预算设置与用量、家庭协作与家庭预算、CSV 上传预览与确认导入、交易搜索与筛选、分类修正、共享设置、AI 财务助手和退出。问答需明确月份，范围默认个人。离开助手页面后清空对话，刷新需重新登录。在 frontend 运行 npm run build 做类型检查与生产构建。
 
 ## 前端联调
 
