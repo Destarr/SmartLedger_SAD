@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import LedgerLayout from '../LedgerLayout.vue'
 import { api, errorText } from '../api/client'
@@ -54,6 +55,7 @@ async function load(){
   finally{if(id===version)loading.value=false}
 }
 watch([month,scope],()=>{reset();void load()},{immediate:true})
+if(useRoute().query.pending==='1') category.value='none'
 function edit(row:Entry,kind:'category'|'visibility'){
   selected.value=row
   action.value=kind
@@ -93,6 +95,7 @@ async function save(){
           <option value="">全部可见性</option><option value="private">仅自己</option><option value="family">家庭共享</option>
         </select>
         <button @click="reset">重置</button>
+        <RouterLink class="primary" to="/imports">＋ 导入账单</RouterLink>
       </div>
       <p v-if="loading" role="status">正在读取账单…</p>
       <p v-else-if="error" role="alert">{{ error }} <button @click="load">重试</button></p>
