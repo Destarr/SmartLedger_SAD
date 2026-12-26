@@ -28,6 +28,7 @@ function move(n:number) {
       <RouterLink to="/transactions" active-class="active"><i>☷</i>交易记录</RouterLink>
       <RouterLink to="/imports" active-class="active"><i>⇧</i>导入账单</RouterLink>
       <RouterLink to="/budget" active-class="active"><i>◴</i>个人预算</RouterLink>
+      <RouterLink to="/family" active-class="active"><i>⌂</i>家庭协作</RouterLink>
     </nav>
     <Landscape/>
   </aside>

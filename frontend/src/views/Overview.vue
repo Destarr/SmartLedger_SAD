@@ -81,6 +81,7 @@ watch([scope,month],load,{immediate:true})
       </div>
       <article id="budget">
         <RouterLink v-if="scope==='personal'" class="budget-link" to="/budget">设置预算 →</RouterLink>
+        <RouterLink v-else class="budget-link" to="/family">家庭协作 →</RouterLink>
         <div class="line"><h2>{{ scope==='family'?'家庭':'个人' }}预算</h2><small v-if="data.budget.warning" class="warn">{{ (data.budget.remainingCents??0)<0?'已超支':'已达到预警线' }}</small></div>
         <p v-if="!data.budget.limitCents">本月尚未设置预算</p>
         <template v-else>
