@@ -156,10 +156,12 @@ def run(db):
     buf = io.StringIO()
     csv.writer(buf).writerows(row[:4] for row in rows)
     batch = preview(buf.getvalue().encode())
+    started = time.perf_counter()
     result = confirm(batch,[r["rowId"] for r in batch["rows"]])
+    batch_ms = round((time.perf_counter() - started) * 1000, 2)
     predicted = {x["description"]:names.get(x["categoryId"]) for x in api(tx)["rows"]}
     labels = [{"text":r[1],"expected":r[-1],"actual":predicted[r[1]]} for r in rows[1:]]
-    report["classification"] = dict(rows=labels,status=result["aiStatus"],
+    report["classification"] = dict(rows=labels,status=result["aiStatus"],confirmMs=batch_ms,
         correct=sum(r["expected"]==r["actual"] for r in labels), classified=sum(r["actual"] is not None for r in labels))
     if not args.live:
         check("rules matched",report["classification"]["correct"],8)
@@ -177,6 +179,9 @@ if __name__ == "__main__":
                    Logging__LogLevel__Default="Warning", Logging__LogLevel__Microsoft__Hosting__Lifetime="Information")
         if args.live and not env.get("DEEPSEEK_API_KEY"):
             raise SystemExit("Set DEEPSEEK_API_KEY for --live")
+        if args.live:
+            report["requestedModel"] = env.get("DEEPSEEK_MODEL", "deepseek-flash")
+            env["Logging__LogLevel__DeepSeek"] = "Information"
         if not args.live:
             env.pop("DEEPSEEK_API_KEY", None)
         env["Logging__LogLevel__Microsoft.Hosting.Lifetime"] = "Information"
@@ -195,6 +200,21 @@ if __name__ == "__main__":
         finally:
             proc.terminate()
             proc.wait(timeout=10)
+            if args.live:
+                lines = [line.strip() for line in proc.stdout]
+                report["modelCalls"] = [json.loads(line.removeprefix("ModelCall "))
+                                        for line in lines if line.startswith("ModelCall ")]
+                failures = [line for line in lines if "启用本地降级" in line]
+                report["modelErrors"] = failures
+                for warning in sorted(set(failures)):
+                    print(failures.count(warning), warning)
     print(len(report["checks"]), "checks passed", report["mode"])
     if args.save:
         args.save.write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n")
+    if args.live:
+        queries = [q for q in report["questions"] if len(q["expected"]) == 4]
+        accepted = sum(q["reply"]["source"] == "deepseek" and q["reply"]["status"] == "ok" for q in queries)
+        classification = report["classification"]["status"]
+        print(f"DeepSeek intents accepted: {accepted}/{len(queries)}. Classification: {classification}.")
+        if not accepted and classification not in ("deepseek", "partial"):
+            raise SystemExit("No verified model results. Check credentials, account balance and network.")
