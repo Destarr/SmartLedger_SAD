@@ -2,7 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 
 record EntryDto(Guid Id, Guid AccountId, Guid OwnerId, DateOnly Date, string Description, long AmountCents,
-    string Direction, Guid? CategoryId, string Visibility);
+    string Direction, Guid? CategoryId, string Visibility, string CategorySource);
 record TransactionsDto(List<EntryDto> Rows);
 record ChangeCategory(Guid? CategoryId);
 record ChangeVisibility(string Visibility);
@@ -77,7 +77,19 @@ static class Ledger
         ?? throw ApiError.Missing();
 
     static EntryDto View(Entry e) => new(e.Id, e.AccountId, e.Account.UserId, e.Date, e.Description,
-        e.AmountCents, e.Direction, e.CategoryId, e.SharedFamilyId == null ? "private" : "family");
+        e.AmountCents, e.Direction, e.CategoryId, e.SharedFamilyId == null ? "private" : "family",
+        e.CategoryId == null ? CategorySources.Uncategorized : e.CategorySource ?? CategorySources.Unknown);
+
+    internal static async Task<EntryDto> UpdateCategory(LedgerDb db, Actor actor, Guid id, ChangeCategory body)
+    {
+        var entry = await FindOwned(db, actor, id);
+        if (body.CategoryId != null && !await db.Categories.AnyAsync(x => x.Id == body.CategoryId && x.Direction == entry.Direction))
+            throw ApiError.Bad("类别不存在或收支方向不匹配");
+        entry.CategoryId = body.CategoryId;
+        entry.CategorySource = body.CategoryId == null ? CategorySources.Uncategorized : CategorySources.Manual;
+        await db.SaveChangesAsync();
+        return View(entry);
+    }
 
     public static void Map(RouteGroupBuilder api)
     {
@@ -87,14 +99,9 @@ static class Ledger
             var rows = await entries.Include(x => x.Account).OrderByDescending(x => x.Date).ThenBy(x => x.Id).ToListAsync();
             return new TransactionsDto(rows.Select(View).ToList());
         }).WithSummary("查询月度账单，可按类别筛选");
-        api.MapPatch("/transactions/{id:guid}/category", async (LedgerDb db, Actor actor, Guid id, ChangeCategory body) => {
-            var entry = await FindOwned(db, actor, id);
-            if (body.CategoryId != null && !await db.Categories.AnyAsync(x => x.Id == body.CategoryId && x.Direction == entry.Direction))
-                throw ApiError.Bad("类别不存在或收支方向不匹配");
-            entry.CategoryId = body.CategoryId;
-            await db.SaveChangesAsync();
-            return View(entry);
-        }).WithSummary("修正本人的交易类别，传 null 恢复待分类");
+        api.MapPatch("/transactions/{id:guid}/category", UpdateCategory)
+            .WithTags("SmartLedger.Api")
+            .WithSummary("修正本人的交易类别，传 null 恢复待分类");
         api.MapPatch("/transactions/{id:guid}/visibility", async (LedgerDb db, Actor actor, Guid id, ChangeVisibility body) => {
             var entry = await FindOwned(db, actor, id);
             entry.SharedFamilyId = body.Visibility switch {

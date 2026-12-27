@@ -1092,6 +1092,7 @@
           "Imports"
         ],
         "summary": "按 keepRowIds 确认有效行，含希望保留的重复行",
+        "description": "仅统计本次写入的交易。ruleClassifiedCount + aiClassifiedCount + uncategorizedCount = importedCount。aiStatus 表示批次模型调用状态。人工修改不改变导入统计。",
         "parameters": [
           {
             "name": "id",
@@ -1466,11 +1467,23 @@
         }
       },
       "ConfirmDto": {
+        "examples": [
+          {
+            "importedCount": 5,
+            "skippedCount": 2,
+            "uncategorizedCount": 1,
+            "aiStatus": "disabled",
+            "ruleClassifiedCount": 4,
+            "aiClassifiedCount": 0
+          }
+        ],
         "required": [
           "importedCount",
           "skippedCount",
           "uncategorizedCount",
-          "aiStatus"
+          "aiStatus",
+          "ruleClassifiedCount",
+          "aiClassifiedCount"
         ],
         "type": "object",
         "properties": {
@@ -1500,6 +1513,22 @@
           },
           "aiStatus": {
             "type": "string"
+          },
+          "ruleClassifiedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "aiClassifiedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -1555,7 +1584,8 @@
           "amountCents",
           "direction",
           "categoryId",
-          "visibility"
+          "visibility",
+          "categorySource"
         ],
         "type": "object",
         "properties": {
@@ -1598,6 +1628,17 @@
           },
           "visibility": {
             "type": "string"
+          },
+          "categorySource": {
+            "enum": [
+              "rules",
+              "deepseek",
+              "manual",
+              "uncategorized",
+              "unknown"
+            ],
+            "type": "string",
+            "description": "当前分类来源。历史有类别但来源未知为 unknown，无类别为 uncategorized。"
           }
         }
       },

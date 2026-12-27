@@ -1,6 +1,8 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 
+record Classification(Guid CategoryId, string Source);
+
 class DeepSeek(HttpClient http, IConfiguration config, ILogger<DeepSeek> log)
 {
     readonly string? key = config["DEEPSEEK_API_KEY"];
@@ -77,15 +79,15 @@ class DeepSeek(HttpClient http, IConfiguration config, ILogger<DeepSeek> log)
     record Label(int RowId, string? Category);
     record Candidates(Label[]? Labels);
 
-    public async Task<(Dictionary<int, Guid?> Labels, string Status)> Classify(
+    public async Task<(Dictionary<int, Classification> Labels, string Status)> Classify(
         List<CsvRow> rows, List<Category> categories, CancellationToken ct)
     {
-        var labels = new Dictionary<int, Guid?>();
+        var labels = new Dictionary<int, Classification>();
         foreach (var row in rows)
         {
             var name = Rule(row.Description);
             var match = categories.Find(c => c.Direction == row.Direction && c.Name == name);
-            if (match != null) labels.Add(row.RowId, match.Id);
+            if (match != null) labels.Add(row.RowId, new(match.Id, CategorySources.Rules));
         }
         var unknown = rows.Where(x => !labels.ContainsKey(x.RowId)).ToList();
         if (unknown.Count == 0) return (labels, "rules");
@@ -109,7 +111,7 @@ class DeepSeek(HttpClient http, IConfiguration config, ILogger<DeepSeek> log)
             }
             if (label.Category == null) continue;
             var match = categories.Find(x => x.Direction == row.Direction && x.Name == label.Category);
-            if (match != null) labels.Add(row.RowId, match.Id);
+            if (match != null) labels.Add(row.RowId, new(match.Id, CategorySources.DeepSeek));
             else incomplete = true;
         }
         return (labels, incomplete || valid.Count != pending.Count ? "partial" : "deepseek");

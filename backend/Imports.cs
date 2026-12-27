@@ -10,7 +10,8 @@ record CsvRow(int RowId, DateOnly Date, string Description, long AmountCents, st
 record RowError(int RowId, string Message);
 record PreviewDto(Guid ImportId, List<CsvRow> Rows, List<RowError> Errors);
 record ConfirmBody(int[] KeepRowIds);
-record ConfirmDto(int ImportedCount, int SkippedCount, int UncategorizedCount, string AiStatus);
+record ConfirmDto(int ImportedCount, int SkippedCount, int UncategorizedCount, string AiStatus,
+    int RuleClassifiedCount, int AiClassifiedCount);
 
 static class Imports
 {
@@ -22,7 +23,8 @@ static class Imports
         api.MapPost("/imports/preview", Preview).DisableAntiforgery()
             .WithSummary("上传 UTF-8 CSV，预览有效行、重复提示与错误");
         api.MapPost("/imports/{id:guid}/confirm", Confirm)
-            .WithSummary("按 keepRowIds 确认有效行，含希望保留的重复行");
+            .WithSummary("按 keepRowIds 确认有效行，含希望保留的重复行")
+            .WithDescription("仅统计本次写入的交易。ruleClassifiedCount + aiClassifiedCount + uncategorizedCount = importedCount。aiStatus 表示批次模型调用状态。人工修改不改变导入统计。");
     }
 
     static async Task<PreviewDto> Preview([FromForm] Guid accountId, IFormFile file, Actor actor, LedgerDb db)
@@ -79,7 +81,7 @@ static class Imports
 
     static ApiError Conflict() => new(409, "already_confirmed", "此批次已确认，请刷新交易列表");
 
-    static async Task<ConfirmDto> Confirm(Guid id, ConfirmBody body, Actor actor, LedgerDb db,
+    internal static async Task<ConfirmDto> Confirm(Guid id, ConfirmBody body, Actor actor, LedgerDb db,
         DeepSeek ai, CancellationToken ct)
     {
         var batch = await db.Imports.AsNoTracking()
@@ -92,19 +94,28 @@ static class Imports
         if (selected.Count != body.KeepRowIds.Length) throw ApiError.Bad("存在重复或无效的行号");
         var categories = await db.Categories.ToListAsync(ct);
         var (labels, status) = await ai.Classify(selected, categories, ct);
+        var entries = selected.Select(row => {
+            var label = labels.GetValueOrDefault(row.RowId);
+            return new Entry {
+                AccountId = batch.AccountId, ImportBatchId = id, Date = row.Date, Description = row.Description,
+                AmountCents = row.AmountCents, Direction = row.Direction, CategoryId = label?.CategoryId,
+                CategorySource = label?.Source ?? CategorySources.Uncategorized
+            };
+        }).ToList();
+        var result = new ConfirmDto(entries.Count, rows.Count - entries.Count,
+            entries.Count(x => x.CategoryId == null), status,
+            entries.Count(x => x.CategorySource == CategorySources.Rules),
+            entries.Count(x => x.CategorySource == CategorySources.DeepSeek));
+        var snapshot = JsonSerializer.Serialize(result, JsonSerializerOptions.Web);
         // Claim the batch inside the same transaction as the inserts, after any network call.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var claimed = await db.Imports.Where(x => x.Id == id && !x.Confirmed)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Confirmed, true).SetProperty(x => x.RowsJson, "[]"), ct);
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Confirmed, true).SetProperty(x => x.RowsJson, "[]")
+                .SetProperty(x => x.ResultJson, snapshot), ct);
         if (claimed != 1) throw Conflict();
-        foreach (var row in selected)
-            db.Transactions.Add(new Entry {
-                AccountId = batch.AccountId, ImportBatchId = id, Date = row.Date, Description = row.Description,
-                AmountCents = row.AmountCents, Direction = row.Direction,
-                CategoryId = labels.GetValueOrDefault(row.RowId)
-            });
+        db.Transactions.AddRange(entries);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new(selected.Count, rows.Count - selected.Count, selected.Count - labels.Count, status);
+        return result;
     }
 }
