@@ -15,6 +15,7 @@ interface Entry {
   id:string; ownerId:string; description:string; date:string
   direction:string; amountCents:number
 }
+const shared=ref<HTMLElement>()
 const session = useSession()
 session.scope = 'family'
 const data = ref<{ home:Family; summary:Summary; rows:Entry[] }>()
@@ -69,10 +70,11 @@ watch(()=>session.month,load,{immediate:true})
       </section>
       <div class="line heading">
         <h2>家庭预算</h2>
+        <button @click="shared?.scrollIntoView()">查看共享明细 ↓</button>
         <small>{{ data.home.role==='admin'?'你可以调整家庭额度和预警线':'仅管理员可修改家庭预算' }}</small>
       </div>
       <BudgetPanel :key="session.month" :month="session.month" scope="family" :readonly="data.home.role!=='admin'"/>
-      <article class="shared">
+      <article ref="shared" class="shared">
         <div class="line"><h2>共享交易 · {{ data.rows.length }} 笔</h2><RouterLink to="/transactions">查看交易记录 →</RouterLink></div>
         <p v-if="!data.rows.length">本月暂无共享交易</p>
         <div v-for="r in data.rows" :key="r.id" class="entry">
@@ -98,4 +100,9 @@ watch(()=>session.month,load,{immediate:true})
 .entry span small{display:block}
 a{color:#126749}
 @media(max-width:840px){.family{grid-template-columns:1fr}.entry{gap:9px}}
+
+.member{padding:8px 12px;background:#f5f8f6;border-radius:10px;margin-top:10px}
+.member small{color:#225c48}
+.shared{scroll-margin-top:18px}
+
 </style>

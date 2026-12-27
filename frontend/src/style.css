@@ -131,3 +131,15 @@ header strong{letter-spacing:.06em}
   .metrics article{flex-wrap:wrap}
   .comparison{width:100%;text-align:right;margin-top:-6px}
 }
+
+[role=alert],p.success{padding:10px 14px;border-radius:9px;background:#fff0eb;color:#932f1d;overflow-wrap:anywhere}
+p.success{background:#e2f5e9;color:#14583e}
+.loading::before,main>p[role=status]:not(.success)::before{
+  content:'';display:inline-block;width:12px;height:12px;margin-right:9px;
+  border:2px solid #a1c8b7;border-top-color:#146449;border-radius:50%;vertical-align:-2px;
+  animation:ledger-spin .85s linear infinite
+}
+@keyframes ledger-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+ .loading::before,main>p[role=status]::before{animation:none!important}
+}

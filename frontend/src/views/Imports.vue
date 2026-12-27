@@ -118,8 +118,10 @@ function view(pending=false){
           <option v-for="a in accounts" :key="a.id" :value="a.id">{{a.name}}</option>
         </select></label>
         <label class="file">选择 CSV 账单<input type="file" accept=".csv,text/csv" :disabled="busy" @change="choose">
+          <strong v-if="file">{{file.name}} · {{(file.size/1024).toFixed(1)}} KiB</strong>
           <small>UTF-8 编码 · 最多 500 行 · 不超过 1 MiB</small>
         </label>
+        <a href="/sample.csv" download>下载示例账单 ↓</a>
         <small>表头为 date,description,amount,direction。金额单位为元，方向填写 income 或 expense。</small>
         <div><button class="primary" :disabled="busy||!file||!account">{{busy?'加载中…':'校验并预览'}}</button></div>
       </form>
@@ -155,17 +157,18 @@ function view(pending=false){
         <summary>{{batch.errors.length}} 行无效，不会导入</summary>
         <div v-for="e in batch.errors" :key="e.rowId">第 {{e.rowId}} 行 · {{e.message}}</div>
       </details>
-      <div class="scroll">
+      <div class="scroll" tabindex="0" aria-label="核对交易记录">
         <table><thead><tr><th>保留</th><th>行号</th><th>日期</th><th>描述</th><th>金额</th><th>状态</th></tr></thead>
         <tbody><tr v-for="r in batch.rows" :key="r.rowId">
           <td><input type="checkbox" v-model="keep" :value="r.rowId" :aria-label="'保留第'+r.rowId+'行'" :disabled="busy||conflict"></td>
-          <td>{{r.rowId}}</td><td>{{r.date}}</td><td>{{r.description}}</td>
+          <td class="rownum">{{r.rowId}}</td><td>{{r.date}}</td><td>{{r.description}}</td>
           <td>{{r.direction==='income'?'+':'−'}}{{money.format(r.amountCents/100)}}</td>
           <td :class="{warn:r.duplicate}">{{r.duplicate ? reasons.get(r.rowId) ?? '疑似重复' : '有效'}}</td>
         </tr></tbody></table>
       </div>
       <p>启用 DeepSeek 时，确认后可能发送未识别交易的行号、描述及收支方向。请使用合成数据。</p>
       <div class="actions">
+        <span role="status">已选 {{keep.length}} / {{batch.rows.length}} 笔</span>
         <button v-if="conflict" @click="view()">查看交易记录</button>
         <button v-else class="primary" :disabled="!keep.length||busy" @click="confirmBatch">{{busy?'正在分类并写入…':'确认导入 '+keep.length+' 笔'}}</button>
         <button :disabled="busy" @click="reset">重新上传</button>
@@ -195,4 +198,23 @@ td,th{padding:10px;border-bottom:1px solid #e3ece6}
 th{position:sticky;top:0;background:#edf5ee}
 input[type=checkbox]{width:18px;height:18px;accent-color:#126749}
 @media(max-width:600px){li{font-size:12px}.file{padding:12px}}
+
+.file input{background:white;border:0;padding:8px;max-width:100%}
+.file input::file-selector-button{border:0;background:#d9eee1;color:#124c39;padding:10px;border-radius:7px;margin-right:10px;cursor:pointer}
+td:nth-child(5),th:nth-child(5){text-align:right}
+@media(max-width:800px){
+ .scroll{max-height:56vh}
+ table,tbody{display:block;white-space:normal}
+ thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ tr{display:grid;grid-template-columns:32px 1fr auto;align-items:center;gap:7px;padding:12px 4px;border-bottom:1px solid #dce6df}
+ td{border:0;padding:0;min-width:0}
+ td:first-child{grid-row:1/3;grid-column:1}
+ td:nth-child(4){grid-area:1/2;font-weight:600}
+ td:nth-child(5){grid-area:1/3;font-weight:600}
+ td:nth-child(3){grid-area:2/2;color:#587066;font-size:13px}
+ .rownum{grid-area:2/3;text-align:right;color:#587066;font-size:13px}
+ .rownum::before{content:'行号 '}
+ td:last-child{grid-column:2/-1;font-size:13px}
+ td:last-child:not(.warn){color:#126749}
+}
 </style>

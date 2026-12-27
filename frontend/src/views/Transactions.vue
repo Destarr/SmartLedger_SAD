@@ -104,7 +104,7 @@ async function save(){
       <p v-if="loading" role="status">正在读取账单…</p>
       <p v-else-if="error" role="alert">{{ error }} <button @click="load">重试</button></p>
       <template v-else>
-        <p role="status">{{ notice }}　共 {{ filtered.length }} 笔</p>
+        <p role="status" :class="{success:notice}">{{ notice }}　共 {{ filtered.length }} 笔</p>
         <p v-if="!filtered.length">{{ rows.length?'没有匹配的记录，请调整筛选条件。':'本月暂无交易。' }}</p>
         <table v-else>
           <thead><tr><th>日期</th><th>交易描述</th><th>类别</th><th>金额</th><th>可见性</th></tr></thead>
@@ -113,7 +113,7 @@ async function save(){
             <td>
               <button v-if="r.ownerId===session.user?.id" :class="{pending:!r.categoryId}" @click="edit(r,'category')">{{ name(r) }} ▾</button>
               <span v-else>{{ name(r) }}</span>
-              <small v-if="r.categoryId" class="source" :class="{ai:r.categorySource==='deepseek'}">{{ sources[r.categorySource??'unknown']??'来源未知' }}</small>
+              <small v-if="r.categoryId" class="source" :data-source="r.categorySource" :class="{ai:r.categorySource==='deepseek'}">{{ sources[r.categorySource??'unknown']??'来源未知' }}</small>
             </td>
             <td :class="{income:r.direction==='income'}">{{ r.direction==='income'?'+':'−' }}{{ fmt.format(r.amountCents/100) }}</td>
             <td><button v-if="r.ownerId===session.user?.id" @click="edit(r,'visibility')">{{ r.visibility==='family'?'家庭共享':'仅自己' }} ▾</button><small v-else>成员共享 · 只读</small></td>
@@ -164,5 +164,16 @@ dialog::backdrop{background:#062c2377}
   td:nth-child(2){width:auto}
   td:nth-child(4){grid-area:2/2;text-align:right}
   td:last-child{text-align:right}
+}
+
+th:nth-child(4),td:nth-child(4){text-align:right}
+.source{padding:2px 7px;border-radius:6px;width:fit-content;background:#f1f4f2}
+.source.ai{background:#dcf4e9}
+.source[data-source=manual]{background:#edf0fa;color:#394e89}
+@media(max-width:740px){
+ .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .filters input{grid-column:1/-1;width:100%}
+ .filters .primary{grid-area:2/2;text-align:center;align-self:center}
+ .filters select{width:100%}
 }
 </style>

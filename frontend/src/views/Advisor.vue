@@ -75,7 +75,7 @@ function enter(e:KeyboardEvent){
         <section v-for="(turn,i) in turns" :key="i">
           <div class="question">{{ turn.question }}</div>
           <div class="reply" v-if="turn.reply">
-            <small>{{ turn.reply.source==='deepseek'?'DeepSeek 解析':'本地规则' }} · {{ states[turn.reply.status] }}</small>
+            <small class="origin" :class="{model:turn.reply.source==='deepseek'}">{{ turn.reply.source==='deepseek'?'DeepSeek 解析':'本地规则' }} · {{ states[turn.reply.status] }}</small>
             <div v-if="turn.reply.result && ['ok','degraded'].includes(turn.reply.status)" class="amount">
               <strong>{{ fmt.format(turn.reply.result.amountCents/100) }}</strong>
               {{ turn.reply.result.month }} · {{ turn.reply.result.scope==='family'?'家庭共享':'个人' }} · {{ turn.reply.result.category }}{{ labels[turn.reply.result.metric] }}
@@ -84,7 +84,7 @@ function enter(e:KeyboardEvent){
             <button v-if="turn.reply.status==='clarify'" :disabled="busy" @click="edit(turn.question)">补充原问题</button>
           </div>
           <div v-else-if="turn.error" role="alert">{{turn.error}} <button :disabled="busy" @click="ask(turn.question)">重试</button></div>
-          <p v-else>正在查询账本…</p>
+          <p v-else role="status" class="loading">正在查询账本…</p>
         </section>
       </div>
       <div class="prompts">
@@ -116,4 +116,18 @@ textarea{font:inherit;resize:vertical;padding:14px;border:1px solid #b4cdc2;bord
 .send{background:#126749;color:white;padding:9px 20px;border-radius:8px;flex-shrink:0}
 button:disabled{opacity:.55;cursor:default}
 @media(max-width:600px){article{padding:12px}.prompts button{font-size:12px;padding:5px 7px}.reply,.question{max-width:98%}.line small{font-size:12px}}
+
+.origin{display:inline-block;padding:3px 9px;border-radius:7px;background:#e1ebe6;color:#36594e;font-size:12px}
+.origin.model{background:#d6f3df;color:#11573c}
+.amount{padding:10px 14px;background:white;border-radius:10px;font-size:14px}
+.reply{border:1px solid #dfebe4}
+.history{height:clamp(230px,calc(100dvh - 500px),530px)}
+@media(max-width:740px){
+ .history{height:clamp(210px,calc(100dvh - 610px),380px)}
+ .welcome-chat{margin:14px auto}
+ .reply{padding:10px}
+ .prompts{gap:5px}
+ .amount{padding:6px 10px}
+}
+
 </style>

@@ -10,6 +10,7 @@ interface Budget {
   warning: boolean
 }
 const props = defineProps<{ month:string; scope:'personal'|'family'; readonly?:boolean }>()
+const editing = ref(props.scope==='personal')
 const budget = ref<Budget>()
 const amount = ref('')
 const threshold = ref(80)
@@ -58,6 +59,7 @@ async function save() {
     const {data} = await api.put<Budget>('/budgets/'+props.scope+'/'+props.month,
       { limitCents:cents, thresholdPercent:threshold.value })
     populate(data)
+    if(props.scope==='family') editing.value=false
     success.value = props.month+' 预算已保存'
   } catch(e) { error.value = errorText(e) }
   finally { busy.value = false }
@@ -74,11 +76,14 @@ onMounted(load)
       <article :class="{over:remaining<0}"><span>{{ remaining<0?'超支金额':'剩余额度' }}</span>
         <b>{{ budget.limitCents ? money(Math.abs(remaining)) : '—' }}</b></article>
     </div>
-    <section class="panels">
+    <section class="panels" :class="{single:readonly||!editing}">
       <article>
-        <h2>预算使用进度</h2>
+        <div class="line">
+          <h2>{{budget.limitCents?'预算使用进度':'尚未设置额度'}}</h2>
+          <button v-if="!readonly && scope==='family'" :aria-expanded="editing" :disabled="busy" @click="editing=!editing;populate(budget);error=success=''">{{editing?'取消编辑':'调整预算'}}</button>
+        </div>
         <template v-if="budget.limitCents">
-          <div class="rate">{{ percent.toFixed(1) }}%</div>
+          <div class="rate" :class="{danger:remaining<0,caution:remaining>=0&&budget.warning}">{{ percent.toFixed(1) }}%</div>
           <div class="track" :class="{alert:budget.warning,exceeded:remaining<0}">
             <div :style="{width:Math.min(100,percent)+'%'}"></div>
             <i :style="{left:budget.thresholdPercent+'%'}"></i>
@@ -89,17 +94,18 @@ onMounted(load)
         <p v-else>本月尚未设置预算。设置后，本月已有支出也会计入用量。</p>
         <RouterLink to="/transactions">查看当月交易 →</RouterLink>
       </article>
-      <article v-if="!readonly">
+      <article v-if="!readonly && editing">
         <h2>{{ budget.limitCents?'调整预算':'设置预算' }}</h2>
         <form novalidate @submit.prevent="save" @input="success=error=''">
           <label>月度额度（元）<input v-model="amount" inputmode="decimal" placeholder="例如 200.00" :disabled="busy"></label>
           <label>预警比例（%）<input v-model.number="threshold" type="number" min="1" max="100" :disabled="busy"></label>
           <small>支出达到或超过设定比例时，概览和预算页会显示提醒。</small>
           <button :disabled="busy">{{ busy?'保存中…':'保存预算' }}</button>
-          <span v-if="success" role="status">{{ success }}</span>
+
         </form>
       </article>
     </section>
+    <p v-if="success" class="success" role="status">{{success}}</p>
   </template>
   <p v-if="error" role="alert">{{ error }} <button v-if="!budget" @click="load">重试</button></p>
 </template>
@@ -115,4 +121,12 @@ form{margin-top:20px;gap:14px}
 button{background:#126749;color:white;padding:11px;border-radius:9px}
 a{display:inline-block;margin-top:24px;color:#126749}
 [role=alert]{margin-top:14px}
+
+.panels.single{grid-template-columns:1fr}
+.rate.danger{color:#992e25}
+.rate.caution{color:#92520e}
+.line{flex-wrap:wrap}
+.line button{padding:7px 13px}
+.rate{margin-top:12px}
+
 </style>
