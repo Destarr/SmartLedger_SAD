@@ -100,3 +100,18 @@ python3 tests/compare.py
 ```
 
 本地教学演示采用单进程内存令牌、预置单家庭、SQLite 和可重建库。未覆盖注册邀请、生产部署、生产并发、银行接入、支付、分摊或推送。请勿公开暴露演示服务。
+
+## 独立四个月演示库
+
+从项目根目录执行以下命令。先按上文安装前端依赖。生成器使用临时本地服务和合成 CSV，已有 showcase.db 时拒绝覆盖。
+
+~~~powershell
+dotnet build backend -c Release
+npm.cmd --prefix frontend run build
+python -X utf8 scripts/showcase.py
+python scripts/showcase.py run
+~~~
+
+另开终端进入 frontend 执行 node showcase.mjs，访问 http://127.0.0.1:5198 。后端为 5098，账本为 backend/data/showcase.db，使用相同演示账号，禁用外部模型。后续启动只需最后的 run 命令及 node showcase.mjs。两终端分别 Ctrl+C 停止。演示前可在停服后备份该库。不要与默认测试数据混用。
+
+管理员 2026 年 9 月低于预警线，10 月超支，12 月支出 4576.80 元，家庭共享支出 3857.90 元。可修正 12 月南街小铺的待分类记录，并切换成员核对私有交易隔离。
