@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import OverviewCharts from '../OverviewCharts.vue'
+import { ref, watch } from 'vue'
 import { api, errorText } from '../api/client'
 import { useSession } from '../stores/session'
 
@@ -12,12 +13,18 @@ interface Entry { id:string; date:string; description:string; direction:string; 
 import LedgerLayout from '../LedgerLayout.vue'
 import { storeToRefs } from 'pinia'
 const {month,scope}=storeToRefs(useSession())
-const data = ref<{summary:Summary; budget:Budget; rows:Entry[]; trend:{date:string; value:number|null}[]}>()
+const data = ref<{summary:Summary; budget:Budget; rows:Entry[]; trend:{date:string; income:number|null; value:number|null}[]}>()
 const error = ref('')
 const fmt = new Intl.NumberFormat('zh-CN',{style:'currency',currency:'CNY'})
 const money = (n:number)=>fmt.format(n/100)
-const colors = ['#157358','#95bea3','#edb972','#829bbc','#bc8fb6']
-const peak = computed(()=>Math.max(1,...(data.value?.trend.map(t=>t.value??0)??[])))
+const metrics=[['incomeCents','收入','↙'],['expenseCents','支出','↗'],['balanceCents','结余','＝']] as const
+function comparison(key:typeof metrics[number][0]){
+  const prev=data.value?.trend[2]
+  if(!prev||prev.income===null||prev.value===null||!data.value)return '上月数据不可用'
+  const last={incomeCents:prev.income,expenseCents:prev.value,balanceCents:prev.income-prev.value}
+  const diff=data.value.summary[key]-last[key]
+  return diff===0?'与上月持平':'较上月'+(diff>0?'增加 ':'减少 ')+money(Math.abs(diff))
+}
 function offset(n:number) {
   const [y,m] = month.value.split('-').map(Number)
   return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7)
@@ -38,12 +45,12 @@ async function load(){
       get<Summary>('/reports/summary'),get<Budget>('/budgets'),get<{rows:Entry[]}>('/transactions'),
       Promise.all([-3,-2,-1].map(async n=>{
         const date=offset(n)
-        const value=await get<Summary>('/reports/summary',date).then(s=>s.expenseCents).catch(()=>null)
-        return {date,value}
+        const report=await get<Summary>('/reports/summary',date).catch(()=>null)
+        return {date,value:report?.expenseCents??null,income:report?.incomeCents??null}
       }))
     ])
     if(id!==revision)return
-    trend.push({date:month.value,value:summary.expenseCents})
+    trend.push({date:month.value,income:summary.incomeCents,value:summary.expenseCents})
     data.value={summary,budget,rows:entries.rows.slice(0,5),trend}
   }catch(e){if(id===revision)error.value=errorText(e)}
 }
@@ -54,30 +61,19 @@ watch([scope,month],load,{immediate:true})
   <LedgerLayout title='财务概览'>
     <template v-if="data">
       <div class="metrics">
-        <article><span>本月收入</span><i>↙</i><b>{{ money(data.summary.incomeCents) }}</b></article>
-        <article><span>本月支出</span><i>↗</i><b>{{ money(data.summary.expenseCents) }}</b></article>
-        <article><span>本月结余</span><i>＝</i><b>{{ money(data.summary.balanceCents) }}</b></article>
+        <article v-for="[key,label,icon] in metrics" :key="key">
+          <span>本月{{label}}</span><i>{{icon}}</i><b>{{money(data.summary[key])}}</b>
+          <div class="comparison">{{comparison(key)}}</div>
+        </article>
+      </div>
+      <div class="quick">
+        <RouterLink to="/imports">＋ 导入账单</RouterLink>
+        <RouterLink to="/advisor">✧ 咨询财务助手</RouterLink>
       </div>
       <div class="charts" id="analysis">
-        <article>
-          <h2>支出分类</h2>
-          <p v-if="!data.summary.expenseCents">本月暂无支出</p>
-          <div v-else v-for="(c,index) in data.summary.categoryBreakdown" :key="index" class="category">
-            <div class="line"><span>{{ c.name }}　<small>{{ (100*c.amountCents/data.summary.expenseCents).toFixed(1) }}%</small></span>{{ money(c.amountCents) }}</div>
-            <div class="track"><div :style="{width:100*c.amountCents/data.summary.expenseCents+'%',background:colors[index%colors.length]}"></div></div>
-          </div>
-        </article>
-        <article>
-          <h2>近四个月支出</h2>
-          <div class="bars">
-            <div v-for="t in data.trend" :key="t.date" :title="t.date">
-              <small>{{ t.value===null?'不可用':money(t.value) }}</small>
-              <div class="bar" :style="{height:110*(t.value??0)/peak+'px'}"></div>
-              {{ Number(t.date.slice(-2)) }}月
-            </div>
-          </div>
-          <button v-if="data.trend.some(t=>t.value===null)" @click="load">重试历史查询</button>
-        </article>
+        <OverviewCharts :trend="data.trend" :categories="data.summary.categoryBreakdown.filter(c=>c.amountCents>0)" :total="data.summary.expenseCents">
+          <button v-if="data.trend.some(t=>t.value===null)" @click="load">历史数据不可用，重试</button>
+        </OverviewCharts>
       </div>
       <article id="budget">
         <RouterLink v-if="scope==='personal'" class="budget-link" to="/budget">设置预算 →</RouterLink>

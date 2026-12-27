@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Grid, Tickets, Upload, Wallet, House, ChatDotRound } from '@element-plus/icons-vue'
 import Brand from './Brand.vue'
 import Landscape from './Landscape.vue'
 import { useRouter } from 'vue-router'
@@ -24,12 +25,12 @@ function move(n:number) {
   <aside>
     <Brand/>
     <nav>
-      <RouterLink to="/" active-class="active"><i>▦</i>财务概览</RouterLink>
-      <RouterLink to="/transactions" active-class="active"><i>☷</i>交易记录</RouterLink>
-      <RouterLink to="/imports" active-class="active"><i>⇧</i>导入账单</RouterLink>
-      <RouterLink to="/budget" active-class="active"><i>◴</i>个人预算</RouterLink>
-      <RouterLink to="/family" active-class="active"><i>⌂</i>家庭协作</RouterLink>
-      <RouterLink to="/advisor" active-class="active"><i>✧</i>AI 财务助手</RouterLink>
+      <RouterLink to="/" active-class="active"><Grid aria-hidden='true'/>财务概览</RouterLink>
+      <RouterLink to="/transactions" active-class="active"><Tickets aria-hidden='true'/>交易记录</RouterLink>
+      <RouterLink to="/imports" active-class="active"><Upload aria-hidden='true'/>导入账单</RouterLink>
+      <RouterLink to="/budget" active-class="active"><Wallet aria-hidden='true'/>个人预算</RouterLink>
+      <RouterLink to="/family" active-class="active"><House aria-hidden='true'/>家庭协作</RouterLink>
+      <RouterLink to="/advisor" active-class="active"><ChatDotRound aria-hidden='true'/>AI 财务助手</RouterLink>
     </nav>
     <Landscape/>
   </aside>

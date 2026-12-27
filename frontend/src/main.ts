@@ -32,11 +32,16 @@ api.interceptors.request.use(config => {
   return config
 })
 api.interceptors.response.use(response => response, error => {
-  if (error.response?.status === 401 && session.token &&
+  if (error.response?.status === 401 && session.user && session.token &&
       error.config?.headers.Authorization === 'Bearer ' + session.token) {
     session.logout()
     void router.replace('/login')
   }
   return Promise.reject(error)
 })
-app.use(router).mount('#app')
+async function start() {
+  await session.restore()
+  session.$subscribe(() => session.persist(), { flush: 'sync' })
+  app.use(router).mount('#app')
+}
+void start()

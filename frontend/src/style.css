@@ -101,3 +101,33 @@ article{padding:24px;background:white;border:1px solid #e1eae4;border-radius:16p
 nav { overflow-x:auto; }
 nav a { flex-shrink:0; }
 .budget-link { float:right; color:#126749; margin-left:10px; }
+
+/* Shared navigation and actions */
+nav svg{width:19px;height:19px;flex:none}
+nav a.active{box-shadow:inset 3px 0 #c9f49c}
+main a{color:#126749;text-decoration:none;font-weight:550}
+main a:hover{text-decoration:underline}
+button,input,select,textarea{transition:background-color .15s,border-color .15s}
+button:disabled{cursor:not-allowed}
+header strong{letter-spacing:.06em}
+.metrics b,.entry strong,td{font-variant-numeric:tabular-nums}
+#budget .line{flex-wrap:wrap}
+#budget .budget-link{float:none;display:block;width:max-content;margin:0 0 8px auto}
+@media(max-width:1000px){
+  nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+  nav a{justify-content:center;padding:8px 0;gap:5px}
+  nav a.active{box-shadow:none;background:#316752}
+}
+@media(max-width:740px){
+  nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+  nav svg{width:16px;height:16px}
+  nav a{font-size:13px}
+  aside{padding:12px}
+  header{height:50px}
+}
+.quick{display:flex;justify-content:flex-end;gap:20px;font-size:14px;margin-top:16px}
+.comparison{font-size:13px;margin-top:6px}
+@media(max-width:740px){
+  .metrics article{flex-wrap:wrap}
+  .comparison{width:100%;text-align:right;margin-top:-6px}
+}
