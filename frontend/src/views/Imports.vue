@@ -24,6 +24,23 @@ const accounts=ref<{id:string;name:string}[]>([])
 const account=ref(''), file=ref<File>(), batch=ref<Preview>(), result=ref<Result>()
 const keep=ref<number[]>([]), error=ref(''), busy=ref(false), conflict=ref(false)
 const step=computed(()=>result.value?3:batch.value?2:1)
+// Imports.Preview seeds its duplicate set from the account before scanning the file.
+// A duplicate on the first occurrence therefore means the account already contains it.
+const reasons=computed(()=>{
+  const first=new Map<string,Row>()
+  const labels=new Map<number,string>()
+  for(const row of batch.value?.rows??[]){
+    const key=JSON.stringify([row.date,row.description,row.amountCents,row.direction])
+    const prior=first.get(key)
+    if(!prior) first.set(key,row)
+    if(!row.duplicate) continue
+    const matches=[]
+    if(prior) matches.push('与第 '+prior.rowId+' 行相同')
+    if((prior??row).duplicate) matches.push('账本已有相同记录')
+    labels.set(row.rowId,matches.join(' · '))
+  }
+  return labels
+})
 const months=computed(()=>{
   const ids=new Set(keep.value)
   return [...new Set(batch.value?.rows.filter(r=>ids.has(r.rowId)).map(r=>r.date.slice(0,7)))].sort().reverse()
@@ -107,7 +124,13 @@ function view(pending=false){
     </article>
     <article v-else-if="result">
       <h2>导入完成 · 仅自己可见</h2>
-      <p role="status">已导入 {{result.importedCount}} 笔　跳过 {{result.skippedCount}} 笔　待分类 {{result.uncategorizedCount}} 笔　无效 {{batch.errors.length}} 行</p>
+      <div class="counts" role="status">
+        <span>已导入<b>{{result.importedCount}} 笔</b></span>
+        <span>跳过<b>{{result.skippedCount}} 笔</b></span>
+        <span>待分类<b>{{result.uncategorizedCount}} 笔</b></span>
+        <span>无效<b>{{batch.errors.length}} 行</b></span>
+      </div>
+      <p>已导入的交易中，{{result.importedCount-result.uncategorizedCount}} 笔已自动分类。</p>
       <p>{{messages[result.aiStatus]??'请核对分类结果'}}</p>
       <div class="actions">
         <select v-model="month" aria-label="查看月份"><option v-for="m in months" :key="m">{{m}}</option></select>
@@ -129,7 +152,7 @@ function view(pending=false){
           <td><input type="checkbox" v-model="keep" :value="r.rowId" :aria-label="'保留第'+r.rowId+'行'" :disabled="busy||conflict"></td>
           <td>{{r.rowId}}</td><td>{{r.date}}</td><td>{{r.description}}</td>
           <td>{{r.direction==='income'?'+':'−'}}{{money.format(r.amountCents/100)}}</td>
-          <td :class="{warn:r.duplicate}">{{r.duplicate?'疑似重复':'有效'}}</td>
+          <td :class="{warn:r.duplicate}">{{r.duplicate ? reasons.get(r.rowId) ?? '疑似重复' : '有效'}}</td>
         </tr></tbody></table>
       </div>
       <p>启用 DeepSeek 时，确认后可能发送未识别交易的行号、描述及收支方向。请使用合成数据。</p>
@@ -143,6 +166,9 @@ function view(pending=false){
   </LedgerLayout>
 </template>
 <style scoped>
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:18px}
+.counts span{padding:16px;background:#eff7f2;border-radius:12px;color:#446258}
+.counts b{display:block;font-size:24px;color:#125642}
 ol,.actions{display:flex;gap:12px;flex-wrap:wrap;padding:0}
 li{list-style:none;flex:1;text-align:center;color:#587066;border-bottom:3px solid #dce6df;padding:10px 0}
 .active{color:#126749;border-color:#126749;font-weight:700}
