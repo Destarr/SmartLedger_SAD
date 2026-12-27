@@ -31,6 +31,14 @@ public class FamilyMember
     public Guid FamilyId { get; set; }
     public required string Role { get; set; }
 }
+public static class CategorySources
+{
+    public const string Rules = "rules";
+    public const string DeepSeek = "deepseek";
+    public const string Manual = "manual";
+    public const string Uncategorized = "uncategorized";
+    public const string Unknown = "unknown";
+}
 public class Entry
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -41,6 +49,7 @@ public class Entry
     public long AmountCents { get; set; }
     public required string Direction { get; set; }
     public Guid? CategoryId { get; set; }
+    public string? CategorySource { get; set; }
     public Guid? SharedFamilyId { get; set; }
     public Guid? ImportBatchId { get; set; }
 }
@@ -61,6 +70,7 @@ public class ImportBatch
     public required string RowsJson { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public bool Confirmed { get; set; }
+    public string? ResultJson { get; set; }
 }
 
 public class LedgerDb(DbContextOptions<LedgerDb> options) : DbContext(options)
@@ -97,9 +107,22 @@ public class LedgerDb(DbContextOptions<LedgerDb> options) : DbContext(options)
         budget.ToTable(t => t.HasCheckConstraint("OneOwner", "(UserId IS NULL) <> (FamilyId IS NULL)"));
     }
 
+    // EnsureCreated does not alter existing SQLite tables. Keep old rows and pending batches.
+    void UpgradeClassificationColumns()
+    {
+        using var tx = Database.BeginTransaction();
+        if (!Database.SqlQueryRaw<int>(
+                "SELECT 1 AS Value FROM pragma_table_info('Transactions') WHERE name = 'CategorySource' COLLATE NOCASE").Any())
+            Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN CategorySource TEXT NULL");
+        if (!Database.SqlQueryRaw<int>(
+                "SELECT 1 AS Value FROM pragma_table_info('Imports') WHERE name = 'ResultJson' COLLATE NOCASE").Any())
+            Database.ExecuteSqlRaw("ALTER TABLE Imports ADD COLUMN ResultJson TEXT NULL");
+        tx.Commit();
+    }
+
     public void Initialize()
     {
-        Database.EnsureCreated();
+        if (!Database.EnsureCreated()) UpgradeClassificationColumns();
         if (Users.Any()) return;
         var home = new Family { Name = "演示家庭" };
         Families.Add(home);

@@ -14,7 +14,7 @@ macOS 和 Linux 也可使用 `./scripts/dotnet.sh run --project backend`。脚�
 
 - 服务默认监听 `http://127.0.0.1:5080`。部分 Mac 的 5000 端口已被系统占用。前端 Vite 可将 `/api` 代理到 5080，或从 `http://localhost:5173` 和 `http://127.0.0.1:5173` 直接请求。
 - [运行中的 OpenAPI](http://127.0.0.1:5080/openapi/v1.json) 与 [可导入的规范文件](docs/openapi.json) 使用相同结构。根路径没有网页。
-- 启动时自动在 `backend/data/smartledger.db` 建表、填充种子。设置 `LEDGER_DB` 可另指定路径，相对路径以 backend 为基准。需要新账本时指定一个不存在的新文件。也可以停服后备份整个 data 目录并改名，再次启动。使用 EnsureCreated，修改表结构后需要重新建库。
+- 启动时自动在 `backend/data/smartledger.db` 建表、填充种子。设置 `LEDGER_DB` 可另指定路径，相对路径以 backend 为基准。需要新账本时指定一个不存在的新文件。分类来源升级会保留原账本，备份方法见下文。
 - DB Browser for SQLite 可只读打开该文件核对 Transactions 和 Budgets。运行服务不依赖 DB Browser 或 Apifox。
 
 ## 前端联调
@@ -32,6 +32,27 @@ macOS 和 Linux 也可使用 `./scripts/dotnet.sh run --project backend`。脚�
 4. 使用 [demo.csv](samples/demo.csv) 和个人 accountId 以 multipart 上传。CSV 表头为 `date,description,amount,direction`，UTF-8，金额以元计，非负且最多两位小数，单批上限 1 MiB、500 行。预览只存批次，rows 含可选行，errors 含无效行。按账户、日期、描述、金额、方向标记重复候选。首次从干净库确认可传 `{"keepRowIds":[2,3,4,5,6]}`，跳过两条重复。skippedCount 只计未选有效行。重复确认返回 409。
 5. 交易默认私有。手动选类别时要匹配收支方向，传 `{"categoryId":null}` 恢复待分类。预算为月度总额，未设置时 limitCents 和 remainingCents 为 null。分类汇总仅含支出。家庭预算默认 200 元，预警线 80%，初始已用 94%。成员写家庭预算返回 403。
 6. 请求 `POST /api/ai/chat`，例如 `{"question":"2026年12月家庭餐饮支出是多少？"}`。初始结果为 120 元。只读查询支持单月总收入、总支出、结余和类别支出。范围默认个人，“本月”按服务器本地时间解析。status 为 ok、degraded、clarify 或 unsupported。界面应展示降级说明，result 为空时不显示金额。
+
+## 分类来源与旧库升级
+
+首次升级前请停服并关闭数据库工具，把 `backend/data/` 整个目录复制到仓库外备份。使用自定义路径时，备份 `LEDGER_DB` 指定的文件和同名的 `-wal`、`-shm` 等附属文件（如有）。新版启动时自动在同一事务内给旧库补齐 `Transactions.CategorySource` 和 `Imports.ResultJson` 两个可空文本列，重复启动不会重复加列，无需删除原库。回退时停服，先移走升级后的库和附属文件，再用备份恢复并启动原版本。
+
+在初始 admin 账本关闭模型，上传 `samples/demo.csv`，选择行 2 至 6。`POST /api/imports/{id}/confirm` 的响应示例如下。
+
+```json
+{
+  "importedCount": 5,
+  "skippedCount": 2,
+  "uncategorizedCount": 1,
+  "aiStatus": "disabled",
+  "ruleClassifiedCount": 4,
+  "aiClassifiedCount": 0
+}
+```
+
+三种分类数量之和等于 importedCount。模型返回空类别、无效类别、方向不匹配或超出每批 20 条未命中行上限的交易计入待分类。aiStatus 仍表示批次模型状态。确认结果与交易一并提交，后续人工操作不会改写该快照。历史批次没有快照，重复确认仍返回 409。
+
+`GET /api/transactions` 的每行及修改分类、可见性的响应都含 categorySource。规则命中为 `rules`，模型补齐为 `deepseek`，人工指定为 `manual`，没有类别为 `uncategorized`，有类别但来源不明的历史记录或种子为 `unknown`。重复提示仍按账户先查账本、再按文件顺序比较。初次预览第 7 行与第 2 行相同，第 8 行匹配账本；导入后再次预览时，第 2、7 行都标为重复。
 
 ## 可选模型
 

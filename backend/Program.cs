@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.OpenApi;
+using System.Text.Json.Nodes;
 
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Configuration["urls"] == null) builder.WebHost.UseUrls("http://127.0.0.1:5080");
@@ -22,7 +23,22 @@ builder.Services.AddHttpClient<DeepSeek>(c => {
 });
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins("http://localhost:5173", "http://127.0.0.1:5173").AllowAnyHeader().AllowAnyMethod()));
-builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) => {
+builder.Services.AddOpenApi(o => o.AddSchemaTransformer((schema, context, _) => {
+    if (context.JsonTypeInfo.Type == typeof(EntryDto) && schema.Properties?["categorySource"] is OpenApiSchema source)
+    {
+        source.Description = "当前分类来源。历史有类别但来源未知为 unknown，无类别为 uncategorized。";
+        source.Enum = [JsonValue.Create(CategorySources.Rules), JsonValue.Create(CategorySources.DeepSeek),
+            JsonValue.Create(CategorySources.Manual), JsonValue.Create(CategorySources.Uncategorized),
+            JsonValue.Create(CategorySources.Unknown)];
+    }
+    if (context.JsonTypeInfo.Type == typeof(ConfirmDto))
+    {
+        schema.Examples = [JsonNode.Parse("""
+            {"importedCount":5,"skippedCount":2,"uncategorizedCount":1,"aiStatus":"disabled","ruleClassifiedCount":4,"aiClassifiedCount":0}
+            """)!];
+    }
+    return Task.CompletedTask;
+}).AddDocumentTransformer((doc, _, _) => {
     doc.Info.Title = "SmartLedger";
     doc.Components ??= new();
     doc.Components.SecuritySchemes = new Dictionary<string, IOpenApiSecurityScheme> {

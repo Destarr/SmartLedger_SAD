@@ -1,5 +1,6 @@
 """Run against an isolated ASP.NET process and a fresh disposable SQLite file."""
 import argparse
+from contextlib import closing
 import csv
 import io
 import json
@@ -113,6 +114,7 @@ def run(db):
     check("admin budget write", api("budgets/family/2026-12","admin",setting,"PUT")["remainingCents"],11200)
     check("personal threshold inclusive", api("budgets/personal/2026-12",body={"limitCents":17250,"thresholdPercent":80},method="PUT")["warning"], True)
     own = next(x for x in api(tx)["rows"] if x["description"]=="食堂午饭")
+    check("legacy source", own["categorySource"], "unknown")
     path = "transactions/" + own["id"]
     for op, payload in [("visibility", {"visibility":"family"}), ("category", {"categoryId":None})]:
         check("blocked non-owner "+op,api(path+"/"+op,"member",payload,"PATCH",404)["code"],"not_found")
@@ -120,8 +122,12 @@ def run(db):
         api(path+"/visibility",body={"visibility":visibility},method="PATCH")
         check("scope after "+visibility,api(total+family,"member")["expenseCents"],expected)
     check("wrong category direction",api(path+"/category",body={"categoryId":cats["工资"]},method="PATCH",status=400)["code"],"invalid_input")
-    check("clear category",api(path+"/category",body={"categoryId":None},method="PATCH")["categoryId"],None)
-    check("correct category",api(path+"/category",body={"categoryId":cats["餐饮"]},method="PATCH")["categoryId"],cats["餐饮"])
+    cleared = api(path+"/category",body={"categoryId":None},method="PATCH")
+    check("clear category",cleared["categoryId"],None)
+    check("cleared source", cleared["categorySource"], "uncategorized")
+    corrected = api(path+"/category",body={"categoryId":cats["餐饮"]},method="PATCH")
+    check("correct category",corrected["categoryId"],cats["餐饮"])
+    check("manual source", corrected["categorySource"], "manual")
     data = (SAMPLES / "demo.csv").read_bytes()
     check("non-owner preview",preview(data,"member",404)["code"],"not_found")
     check("invalid encoding",preview(b"\xff",status=400)["code"],"invalid_input")
@@ -129,22 +135,48 @@ def run(db):
     check("preview valid",len(batch["rows"]),7)
     check("invalid rows",[r["rowId"] for r in batch["errors"]],[9,10,11])
     check("duplicates",[r["rowId"] for r in batch["rows"] if r["duplicate"]],[7,8])
+    check("preserve preview order",[r["rowId"] for r in batch["rows"]],list(range(2,9)))
+    def signature(row):
+        return [row[k] for k in ("date","description","amountCents","direction")]
+    check("file duplicate 7 matches 2",signature(batch["rows"][5]),signature(batch["rows"][0]))
+    check("ledger duplicate 8",signature(batch["rows"][6]),signature(own))
     check("cents",batch["rows"][0]["amountCents"],2501)
     check("preview no inserts",len(api(tx)["rows"]),3)
     check("non-owner confirmation",confirm(batch,[2],"member",404)["code"],"not_found")
     check("invalid selection",confirm(batch,[9],status=400)["code"],"invalid_input")
     check("double selection",confirm(batch,[2,2],status=400)["code"],"invalid_input")
-    result = confirm(batch,[2,3,4,5,6])
+    result = confirm(batch,[r["rowId"] for r in batch["rows"] if not r["duplicate"]])
     report["import"] = result
     check("imported",result["importedCount"],5)
     check("skipped",result["skippedCount"],2)
+    check("rules only count selected",result["ruleClassifiedCount"],4)
+    check("classification partition",sum(result[k] for k in
+          ("ruleClassifiedCount","aiClassifiedCount","uncategorizedCount")), result["importedCount"])
+    imported = [r for r in api(tx)["rows"] if r["date"] >= "2026-12-10"]
+    check("rules on list",sum(r["categorySource"] == "rules" for r in imported),4)
+    check("model on list",sum(r["categorySource"] == "deepseek" for r in imported),result["aiClassifiedCount"])
+    check("uncategorized on list",sum(r["categorySource"] == "uncategorized" and r["categoryId"] is None
+                                        for r in imported),result["uncategorizedCount"])
     if not args.live:
         check("uncategorized",result["uncategorizedCount"],1)
+        check("model disabled",result["aiClassifiedCount"],0)
+        check("OpenAPI confirm example",result,spec["components"]["schemas"]["ConfirmDto"]["examples"][0])
+    target = next(r for r in imported if r["description"] == "星河小铺")
+    edit = "transactions/" + target["id"] + "/category"
+    check("manual replacement",api(edit,body={"categoryId":cats["购物"]},method="PATCH")["categorySource"],"manual")
+    check("manual persisted",next(r for r in api(tx)["rows"] if r["id"]==target["id"])["categorySource"],"manual")
+    check("clear replacement",api(edit,body={"categoryId":None},method="PATCH")["categorySource"],"uncategorized")
+    check("clear persisted",next(r for r in api(tx)["rows"] if r["id"]==target["id"])["categorySource"],"uncategorized")
+    with closing(sqlite3.connect(db)) as conn:
+        raw = conn.execute("SELECT ResultJson FROM Imports WHERE lower(Id)=?", (batch["importId"],)).fetchone()[0]
+        check("unchanged batch snapshot",json.loads(raw),result)
     check("batch replay",confirm(batch,[2],status=409)["code"],"already_confirmed")
     check("personal budget after import",api(budget)["usedCents"],40791)
     check("family unchanged by import",api(total+family,"member")["expenseCents"],18800)
     second = preview(data)
     check("all duplicates",sum(x["duplicate"] for x in second["rows"]),7)
+    check("both duplicate sources", [r["rowId"] for r in second["rows"]
+          if r["duplicate"] and signature(r)==signature(batch["rows"][0])], [2,7])
     with ThreadPoolExecutor(2) as pool:
         codes = list(pool.map(lambda _: confirm(second,[2],status=None),range(2)))
     check("parallel confirmation",sorted(codes),[200,409])
@@ -166,7 +198,7 @@ def run(db):
     if not args.live:
         check("rules matched",report["classification"]["correct"],8)
         check("rules covered",report["classification"]["classified"],8)
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn:
         check("foreign keys",conn.execute("pragma foreign_key_check").fetchall(),[])
         check("SQLite integrity",conn.execute("pragma integrity_check").fetchone()[0],"ok")
         check("ledger row count",conn.execute("select count(*) from Transactions").fetchone()[0],23)
