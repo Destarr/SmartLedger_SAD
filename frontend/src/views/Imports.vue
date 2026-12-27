@@ -11,7 +11,10 @@ interface Row {
   direction:string; duplicate:boolean
 }
 interface Preview { importId:string; rows:Row[]; errors:{rowId:number;message:string}[] }
-interface Result { importedCount:number; skippedCount:number; uncategorizedCount:number; aiStatus:string }
+interface Result {
+  importedCount:number; skippedCount:number; uncategorizedCount:number; aiStatus:string
+  ruleClassifiedCount?:number; aiClassifiedCount?:number
+}
 const messages:Record<string,string>={
   rules:'全部由本地规则分类', disabled:'模型未启用，使用本地规则',
   degraded:'模型不可用，未识别的记录保留为待分类',
@@ -130,7 +133,13 @@ function view(pending=false){
         <span>待分类<b>{{result.uncategorizedCount}} 笔</b></span>
         <span>无效<b>{{batch.errors.length}} 行</b></span>
       </div>
-      <p>已导入的交易中，{{result.importedCount-result.uncategorizedCount}} 笔已自动分类。</p>
+      <p v-if="result.ruleClassifiedCount!=null && result.aiClassifiedCount!=null" class="breakdown">
+        <strong>导入时分类</strong>
+        <span>规则分类 {{result.ruleClassifiedCount}} 笔</span>
+        <span>DeepSeek 分类 {{result.aiClassifiedCount}} 笔</span>
+        <span>待分类 {{result.uncategorizedCount}} 笔</span>
+      </p>
+      <p v-else>已导入的交易中，{{result.importedCount-result.uncategorizedCount}} 笔已自动分类。</p>
       <p>{{messages[result.aiStatus]??'请核对分类结果'}}</p>
       <div class="actions">
         <select v-model="month" aria-label="查看月份"><option v-for="m in months" :key="m">{{m}}</option></select>
@@ -166,6 +175,7 @@ function view(pending=false){
   </LedgerLayout>
 </template>
 <style scoped>
+.breakdown{display:flex;flex-wrap:wrap;gap:8px 24px;color:#155642}
 .counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:18px}
 .counts span{padding:16px;background:#eff7f2;border-radius:12px;color:#446258}
 .counts b{display:block;font-size:24px;color:#125642}

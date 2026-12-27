@@ -9,7 +9,11 @@ import { useSession } from '../stores/session'
 interface Category { id:string; name:string; direction:string }
 interface Entry {
   id:string; ownerId:string; date:string; description:string; amountCents:number
-  direction:string; visibility:string; categoryId:string|null
+  direction:string; visibility:string; categoryId:string|null; categorySource?:string
+}
+const sources:Record<string,string>={
+  rules:'规则分类', deepseek:'DeepSeek 分类', manual:'人工分类',
+  unknown:'来源未知', uncategorized:'待确认'
 }
 const session=useSession()
 const {month,scope}=storeToRefs(session)
@@ -106,7 +110,11 @@ async function save(){
           <thead><tr><th>日期</th><th>交易描述</th><th>类别</th><th>金额</th><th>可见性</th></tr></thead>
           <tbody><tr v-for="r in filtered" :key="r.id">
             <td>{{ r.date }}</td><td>{{ r.description }}</td>
-            <td><button v-if="r.ownerId===session.user?.id" :class="{pending:!r.categoryId}" @click="edit(r,'category')">{{ name(r) }} ▾</button><span v-else>{{ name(r) }}</span></td>
+            <td>
+              <button v-if="r.ownerId===session.user?.id" :class="{pending:!r.categoryId}" @click="edit(r,'category')">{{ name(r) }} ▾</button>
+              <span v-else>{{ name(r) }}</span>
+              <small v-if="r.categoryId" class="source" :class="{ai:r.categorySource==='deepseek'}">{{ sources[r.categorySource??'unknown']??'来源未知' }}</small>
+            </td>
             <td :class="{income:r.direction==='income'}">{{ r.direction==='income'?'+':'−' }}{{ fmt.format(r.amountCents/100) }}</td>
             <td><button v-if="r.ownerId===session.user?.id" @click="edit(r,'visibility')">{{ r.visibility==='family'?'家庭共享':'仅自己' }} ▾</button><small v-else>成员共享 · 只读</small></td>
           </tr></tbody>
@@ -131,6 +139,8 @@ async function save(){
   </LedgerLayout>
 </template>
 <style scoped>
+.source{display:block;font-size:12px;margin:4px 0 0 4px}
+.source.ai{color:#126749;font-weight:650}
 .filters{display:flex;flex-wrap:wrap;gap:10px}
 input,select{border:1px solid #d6e2dc;background:white;font:inherit;color:inherit;border-radius:8px;padding:9px;min-width:0}
 input{flex:1 1 180px}
