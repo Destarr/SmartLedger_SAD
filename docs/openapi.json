@@ -1409,6 +1409,12 @@
         "properties": {
           "question": {
             "type": "string"
+          },
+          "month": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

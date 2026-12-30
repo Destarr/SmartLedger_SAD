@@ -40,7 +40,7 @@ async function ask(question:string){
   const turn=turns.value[turns.value.length-1]
   void scroll()
   try{
-    const {data}=await api.post<Reply>('/ai/chat',{question},{signal:controller.signal})
+    const {data}=await api.post<Reply>('/ai/chat',{question, month:session.month},{signal:controller.signal})
     turn.reply=data
   }catch(e){turn.error=errorText(e)}
   finally{
@@ -69,8 +69,8 @@ function enter(e:KeyboardEvent){
       </div>
       <div class="history" ref="history" role="log" aria-label="财务问答">
         <div v-if="!turns.length" class="welcome-chat">
-          <h2>想了解哪个月的收支？</h2>
-          <p>可以查单月收入、支出、结余和分类支出。金额由账本统计，家庭查询只包含共享交易。</p>
+          <h2>想查哪一项收支？</h2>
+          <p>一次可查单月收入、支出、结余或一类支出。结余是当月收入减支出。暂不支持预算、排名和跨月比较。金额由账本统计，家庭查询只包含共享交易。</p>
         </div>
         <section v-for="(turn,i) in turns" :key="i">
           <div class="question">{{ turn.question }}</div>
@@ -91,8 +91,8 @@ function enter(e:KeyboardEvent){
         <button v-for="q in prompts" :key="q.label" :disabled="busy" :title="q.text" @click="ask(q.text)">{{q.text.split('月')[0]}}月 · {{q.label}}</button>
       </div>
       <form @submit.prevent="ask(draft)">
-        <textarea ref="input" v-model="draft" aria-label="财务问题" maxlength="300" rows="2" :disabled="busy" placeholder="例如：2026年12月家庭支出是多少？" @keydown.enter="enter"></textarea>
-        <div class="line"><small>每次请写明月份，未注明范围时默认查询个人。{{draft.length}} / 300</small>
+        <textarea ref="input" v-model="draft" aria-label="财务问题" maxlength="300" rows="2" :disabled="busy" placeholder="例如：我吃饭花了多少钱？" @keydown.enter="enter"></textarea>
+        <div class="line"><small>默认查 {{ session.month }} 个人账本。写“家庭”查共享账本，写“本月”查当前自然月。{{draft.length}} / 300</small>
           <button class="send" :disabled="busy||!draft.trim()">{{busy?'查询中…':'发送 ↑'}}</button></div>
       </form>
     </article>

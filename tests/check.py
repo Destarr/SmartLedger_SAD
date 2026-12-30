@@ -96,6 +96,17 @@ def run(db):
     check("category filter", len(api(tx+"&categoryId="+cats["餐饮"])["rows"]), 2)
     check("unset personal limit", api(budget)["limitCents"], None)
     check("family warning", api(budget+family,"member")["warning"], True)
+    if not args.live:
+        for question, expected in [
+            ("我花了多少钱？", 7300), ("家里开销怎么样？", 18800),
+            ("我在交通上花了多少", 500), ("家庭共享的吃饭支出", 12000),
+            ("我还剩多少钱", -7300), ("2026年11月我花了多少钱", 0),
+            ("我今年花了多少钱", "clarify"), ("最近一周支出", "clarify"),
+            ("11月和12月支出", "clarify"), ("其他成员的收入", "unsupported"),
+            ("预算还剩多少", "unsupported")
+        ]:
+            reply = api("ai/chat", "member", {"question": question, "month": "2026-12"})
+            check(question, reply["result"]["amountCents"] if reply["result"] else reply["status"], expected)
     for user, question, *expected in json.loads((SAMPLES / "questions.json").read_text()):
         t0 = time.perf_counter()
         reply = api("ai/chat", user, {"question":question})
