@@ -31,6 +31,13 @@ public class FamilyMember
     public Guid FamilyId { get; set; }
     public required string Role { get; set; }
 }
+public class FamilyInvitation
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid FamilyId { get; set; }
+    public required string Code { get; set; }
+    public DateTime ExpiresUtc { get; set; }
+}
 public static class CategorySources
 {
     public const string Rules = "rules";
@@ -80,6 +87,7 @@ public class LedgerDb(DbContextOptions<LedgerDb> options) : DbContext(options)
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Family> Families => Set<Family>();
     public DbSet<FamilyMember> Members => Set<FamilyMember>();
+    public DbSet<FamilyInvitation> Invitations => Set<FamilyInvitation>();
     public DbSet<Entry> Transactions => Set<Entry>();
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<ImportBatch> Imports => Set<ImportBatch>();
@@ -89,9 +97,13 @@ public class LedgerDb(DbContextOptions<LedgerDb> options) : DbContext(options)
         m.Entity<User>().HasIndex(x => x.Username).IsUnique();
         m.Entity<Account>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         var member = m.Entity<FamilyMember>();
-        member.HasKey(x => x.UserId); // One family per demo user
+        member.HasKey(x => x.UserId); // One family per user
         member.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         member.HasOne<Family>().WithMany().HasForeignKey(x => x.FamilyId);
+        var invite = m.Entity<FamilyInvitation>();
+        invite.HasOne<Family>().WithMany().HasForeignKey(x => x.FamilyId).OnDelete(DeleteBehavior.Cascade);
+        invite.HasIndex(x => x.FamilyId).IsUnique();
+        invite.HasIndex(x => x.Code).IsUnique();
         var entry = m.Entity<Entry>();
         entry.HasOne<Family>().WithMany().HasForeignKey(x => x.SharedFamilyId);
         entry.HasOne<Category>().WithMany().HasForeignKey(x => x.CategoryId);
@@ -108,7 +120,7 @@ public class LedgerDb(DbContextOptions<LedgerDb> options) : DbContext(options)
     }
 
     // EnsureCreated does not alter existing SQLite tables. Keep old rows and pending batches.
-    void UpgradeClassificationColumns()
+    void UpgradeSchema()
     {
         using var tx = Database.BeginTransaction();
         if (!Database.SqlQueryRaw<int>(
@@ -117,12 +129,22 @@ public class LedgerDb(DbContextOptions<LedgerDb> options) : DbContext(options)
         if (!Database.SqlQueryRaw<int>(
                 "SELECT 1 AS Value FROM pragma_table_info('Imports') WHERE name = 'ResultJson' COLLATE NOCASE").Any())
             Database.ExecuteSqlRaw("ALTER TABLE Imports ADD COLUMN ResultJson TEXT NULL");
+        Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS Invitations (
+                Id TEXT NOT NULL PRIMARY KEY,
+                FamilyId TEXT NOT NULL REFERENCES Families(Id) ON DELETE CASCADE,
+                Code TEXT NOT NULL,
+                ExpiresUtc TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_Invitations_FamilyId ON Invitations(FamilyId);
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_Invitations_Code ON Invitations(Code);
+            """);
         tx.Commit();
     }
 
     public void Initialize()
     {
-        if (!Database.EnsureCreated()) UpgradeClassificationColumns();
+        if (!Database.EnsureCreated()) UpgradeSchema();
         if (Users.Any()) return;
         var home = new Family { Name = "演示家庭" };
         Families.Add(home);

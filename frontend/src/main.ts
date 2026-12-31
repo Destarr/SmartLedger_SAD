@@ -20,12 +20,14 @@ const router = createRouter({
     { path: '/family', component: () => import('./views/Family.vue') },
     { path: '/advisor', component: () => import('./views/Advisor.vue') },
     { path: '/login', component: () => import('./views/Login.vue') },
+    { path: '/register', component: () => import('./views/Register.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
 })
 router.beforeEach(to => {
-  if (!session.token && to.path !== '/login') return '/login'
-  if (session.token && to.path === '/login') return '/'
+  const guest = to.path === '/login' || to.path === '/register'
+  if (!session.token && !guest) return '/login'
+  if (session.token && guest) return '/'
 })
 api.interceptors.request.use(config => {
   if (session.token) config.headers.Authorization = 'Bearer ' + session.token

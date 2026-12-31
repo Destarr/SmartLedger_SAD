@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Http.Metadata;
-using System.Security.Cryptography;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -45,7 +45,7 @@ builder.Services.AddOpenApi(o => o.AddSchemaTransformer((schema, context, _) => 
         ["Bearer"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer" }
     };
     foreach (var (route, item) in doc.Paths)
-        if (route != "/api/auth/login" && item.Operations != null)
+        if (route is not ("/api/auth/login" or "/api/auth/register") && item.Operations != null)
             foreach (var op in item.Operations.Values)
                 op.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", doc)] = [] }];
     return Task.CompletedTask;
@@ -63,7 +63,7 @@ app.Use(async (ctx, next) => {
     {
         var request = ctx.Request;
         if (request.Path.StartsWithSegments("/api") &&
-            !string.Equals(request.Path.Value, "/api/auth/login", StringComparison.OrdinalIgnoreCase))
+            ctx.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() == null)
         {
             var header = request.Headers.Authorization.ToString();
             var cache = ctx.RequestServices.GetRequiredService<IMemoryCache>();
@@ -91,21 +91,22 @@ var api = app.MapGroup("/api");
 foreach (var status in new[] { 400, 401, 403, 404, 409 })
     api.WithMetadata(new ProducesResponseTypeMetadata(status, typeof(ErrorDto), ["application/json"]));
 api.MapPost("/auth/login", async (Login body, LedgerDb db, IMemoryCache cache) => {
-    var user = await db.Users.SingleOrDefaultAsync(x => x.Username == body.Username);
+    var username = Membership.Normalize(body.Username);
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Username == username);
     if (user == null || string.IsNullOrEmpty(body.Password) || body.Password.Length > 128 ||
         new PasswordHasher<User>().VerifyHashedPassword(user, user.PasswordHash, body.Password) == PasswordVerificationResult.Failed)
         throw new ApiError(401, "login_failed", "用户名或密码错误");
-    var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-    cache.Set("login:" + token, user.Id, TimeSpan.FromHours(8));
-    return new LoginResult(token, await Actor.Load(db, user.Id));
-}).WithSummary("登录并获取 8 小时有效的 Bearer 令牌");
+    return await Membership.SignIn(db, cache, user.Id);
+}).AllowAnonymous().WithSummary("登录并获取 8 小时有效的 Bearer 令牌");
+Membership.Map(api);
 api.MapGet("/auth/me", (Actor actor) => actor.Current).WithSummary("当前用户与家庭角色");
 api.MapGet("/accounts", (Actor actor, LedgerDb db) => db.Accounts.Where(x => x.UserId == actor.Id)
     .Select(x => new Named(x.Id, x.Name)).ToListAsync()).WithSummary("个人记账账户");
 api.MapGet("/categories", (LedgerDb db) => db.Categories.OrderBy(x => x.Name).ToListAsync())
     .WithSummary("收入与支出类别");
 api.MapGet("/family", async (Actor actor, LedgerDb db) => {
-    var family = await db.Families.SingleAsync(x => x.Id == actor.FamilyId);
+    var family = await db.Families.SingleOrDefaultAsync(x => x.Id == actor.FamilyId)
+        ?? throw Membership.FamilyChanged();
     var members = await (from m in db.Members join u in db.Users on m.UserId equals u.Id
                          where m.FamilyId == actor.FamilyId select new MemberDto(u.Id, u.Name, m.Role)).ToListAsync();
     return new FamilyDto(family, members, actor.Current.Role);

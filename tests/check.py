@@ -53,8 +53,8 @@ def api(path, who="admin", body=None, method=None, status=200):
     return result if status is not None else code
 
 
-def preview(data, who="admin", status=200):
-    body = (f'--LedgerBoundary\r\nContent-Disposition: form-data; name="accountId"\r\n\r\n{account}\r\n'
+def preview(data, who="admin", status=200, account_id=None):
+    body = (f'--LedgerBoundary\r\nContent-Disposition: form-data; name="accountId"\r\n\r\n{account_id or account}\r\n'
             '--LedgerBoundary\r\nContent-Disposition: form-data; name="file"; filename="data.csv"\r\n'
             'Content-Type: text/csv\r\n\r\n').encode() + data + b"\r\n--LedgerBoundary--\r\n"
     return api("imports/preview", who, body, status=status)
@@ -64,12 +64,110 @@ def confirm(batch, keep, who="admin", status=200):
     return api("imports/" + batch["importId"] + "/confirm", who, {"keepRowIds": keep}, status=status)
 
 
+def check_membership(db):
+    invitations = "family/invitations"
+    register = "auth/register"
+    password = "TestOnly8!"
+    def signup(username, **extra):
+        return dict(username=username, name="小明", password=password, **extra)
+
+    def create(who, **extra):
+        session = api(register, None, signup(who, **extra))
+        tokens[who] = session["token"]
+        check(who + " session", api("auth/me", who), session["user"])
+        return session["user"]
+
+    def issue(who="owner"):
+        return api(invitations, who, method="POST")
+
+    for field, value in [("username", "x."), ("password", "short"), ("name", " "), ("familyName", "名"*25), ("inviteCode", " ")]:
+        check("invalid " + field, api(register, None, {**signup("bad"), field:value}, status=400)["code"], "invalid_input")
+    owner = create("owner", familyName="小家")
+    check("new administrator", [owner["role"], owner["familyName"]], ["admin", "小家"])
+    check("independent home", owner["familyId"] != api("auth/me")["familyId"], True)
+    check("default account", [a["name"] for a in api("accounts","owner")], ["日常账户"])
+    check("login normalized", api("auth/login", None, {"username":" OWNER ","password":password})["user"], owner)
+    check("guest invitation", api(invitations, None, status=401)["code"], "unauthorized")
+    check("empty invitations", api(invitations,"owner"), [])
+    expired = issue()
+    with closing(sqlite3.connect(db)) as conn:
+        check("password not stored verbatim", conn.execute("SELECT PasswordHash FROM Users WHERE Username='owner'").fetchone()[0] != password, True)
+        conn.execute("UPDATE Invitations SET ExpiresUtc='2001-01-01 00:00:00' WHERE Code=?", (expired["code"],))
+        conn.commit()
+    check("expired hidden", api(invitations,"owner"), [])
+    check("expired rejected", api(register,None,signup("guest",inviteCode=expired["code"]),status=400)["code"],"invalid_invite")
+    old = issue()
+    ticket = issue()
+    check("only latest valid", api(invitations,"owner") == [ticket], True)
+    check("code format and UTC", len(ticket["code"]) == 8 and ticket["expiresUtc"].endswith("Z"), True)
+    check("replaced code",api(register,None,signup("guest",inviteCode=old["code"]),status=400)["code"],"invalid_invite")
+    url = invitations + "/" + ticket["id"]
+    check("other family revoke", api(url,method="DELETE",status=404)["code"],"not_found")
+    check("revoke", api(url,"owner",method="DELETE")["revoked"], True)
+    check("revoked code",api(register,None,signup("guest",inviteCode=ticket["code"]),status=400)["code"],"invalid_invite")
+    code = issue()["code"]
+    check("ambiguous home",api(register,None,signup("guest",inviteCode=code,familyName="家"),status=400)["code"],"invalid_input")
+    check("duplicate username",api(register,None,signup("Owner",inviteCode=code),status=409)["code"],"username_taken")
+    guest = create("guest", inviteCode=code.lower(), role="admin")
+    check("invited role and home", [guest["role"],guest["familyId"]], ["member",owner["familyId"]])
+    check("redeemed hidden",api(invitations,"owner"),[])
+    check("reuse rejected",api(register,None,signup("again",inviteCode=code),status=400)["code"],"invalid_invite")
+    ticket = issue()
+    for method, path in [("GET",invitations), ("POST",invitations), ("DELETE",invitations+"/"+ticket["id"])]:
+        check("member denied " + method,api(path,"guest",method=method,status=403)["code"],"admin_only")
+    join = {"inviteCode":ticket["code"]}
+    budget = {"limitCents":50000,"thresholdPercent":80}
+    check("invited cannot edit family budget",api("budgets/family/2026-12","guest",budget,"PUT",403)["code"],"admin_only")
+    create("has_budget")
+    api("budgets/family/2026-12","has_budget",budget,"PUT")
+    for who in ("admin", "guest", "has_budget"):
+        check("cannot move "+who,api("family/join",who,join,status=409)["code"],"family_in_use")
+
+    solo = create("solo")
+    check("default home name",solo["familyName"],"小明的家")
+    own_code = issue("solo")["code"]
+    check("self join",api("family/join","solo",{"inviteCode":own_code},status=400)["code"],"invalid_input")
+    check("self join rolled back",len(api(invitations,"solo")),1)
+    personal = api("accounts","solo")
+    data = (SAMPLES / "demo.csv").read_bytes()
+    batch = preview(data, "solo", account_id=personal[0]["id"])
+    confirm(batch,[2],"solo")
+    api("budgets/personal/2026-12","solo",budget,"PUT")
+    path = "transactions?month=2026-12"
+    before = api(path,"solo")["rows"]
+    visibility = "transactions/"+before[0]["id"]+"/visibility"
+    api(visibility,"solo",{"visibility":"family"},"PATCH")
+    check("shared history blocks move",api("family/join","solo",join,status=409)["code"],"family_in_use")
+    api(visibility,"solo",{"visibility":"private"},"PATCH")
+    joined = api("family/join","solo",join)
+    check("move role and home",[joined["role"],joined["familyId"]],["member",owner["familyId"]])
+    check("existing session updated",api("auth/me","solo"),joined)
+    check("previous code removed",api(register,None,signup("again",inviteCode=own_code),status=400)["code"],"invalid_invite")
+    check("retain account",api("accounts","solo"),personal)
+    check("retain personal budget",api("budgets?month=2026-12","solo")["limitCents"],50000)
+    check("retain personal transactions",api(path,"solo")["rows"],before)
+    check("private after join",api(path+"&scope=family","owner")["rows"],[])
+    api(visibility,"solo",{"visibility":"family"},"PATCH")
+    check("explicit sharing",len(api(path+"&scope=family","guest")["rows"]),1)
+    check("owner personal still empty",api(path,"owner")["rows"],[])
+    race = issue()["code"]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses = list(pool.map(lambda who: api(register,None,signup(who,inviteCode=race),status=None), ("racer1","racer2")))
+    check("single redemption under concurrency",sorted(statuses),[200,400])
+    check("only one additional member",len(api("family","owner")["members"]),4)
+    with closing(sqlite3.connect(db)) as conn:
+        check("no failed users",conn.execute("SELECT count(*) FROM Users WHERE Username IN ('again','racer1','racer2')").fetchone()[0],1)
+        check("old home deleted",conn.execute("SELECT count(*) FROM Families WHERE lower(Id)=?",(solo["familyId"],)).fetchone()[0],0)
+        check("membership foreign keys",conn.execute("PRAGMA foreign_key_check").fetchall(),[])
+
+
 def run(db):
     global account
     with urlopen(base + "/openapi/v1.json", timeout=15) as response:
         spec = json.load(response)
     spec["servers"] = [{"url": "http://127.0.0.1:5080/"}]
-    check("OpenAPI paths", len(spec["paths"]), 14)
+    check("OpenAPI paths", len(spec["paths"]), 18)
+    check("OpenAPI operations", sum(len(v) for v in spec["paths"].values()), 19)
     check("OpenAPI matches committed export", spec, json.loads((ROOT / "docs/openapi.json").read_text()))
     report["checks"][-1].update(expected=True, actual=True)
     check("missing token", api("auth/me", None, status=401)["code"], "unauthorized")
@@ -213,6 +311,7 @@ def run(db):
         check("foreign keys",conn.execute("pragma foreign_key_check").fetchall(),[])
         check("SQLite integrity",conn.execute("pragma integrity_check").fetchone()[0],"ok")
         check("ledger row count",conn.execute("select count(*) from Transactions").fetchone()[0],23)
+    check_membership(db)
 
 
 if __name__ == "__main__":
