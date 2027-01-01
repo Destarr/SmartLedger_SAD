@@ -1387,7 +1387,7 @@
         "tags": [
           "Imports"
         ],
-        "summary": "上传 UTF-8 CSV，预览有效行、重复提示与错误",
+        "summary": "预览微信、支付宝或标准 CSV 账单",
         "requestBody": {
           "content": {
             "multipart/form-data": {

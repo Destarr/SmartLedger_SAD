@@ -27,23 +27,6 @@ const accounts=ref<{id:string;name:string}[]>([])
 const account=ref(''), file=ref<File>(), batch=ref<Preview>(), result=ref<Result>()
 const keep=ref<number[]>([]), error=ref(''), busy=ref(false), conflict=ref(false)
 const step=computed(()=>result.value?3:batch.value?2:1)
-// Imports.Preview seeds its duplicate set from the account before scanning the file.
-// A duplicate on the first occurrence therefore means the account already contains it.
-const reasons=computed(()=>{
-  const first=new Map<string,Row>()
-  const labels=new Map<number,string>()
-  for(const row of batch.value?.rows??[]){
-    const key=JSON.stringify([row.date,row.description,row.amountCents,row.direction])
-    const prior=first.get(key)
-    if(!prior) first.set(key,row)
-    if(!row.duplicate) continue
-    const matches=[]
-    if(prior) matches.push('与第 '+prior.rowId+' 行相同')
-    if((prior??row).duplicate) matches.push('账本已有相同记录')
-    labels.set(row.rowId,matches.join(' · '))
-  }
-  return labels
-})
 const months=computed(()=>{
   const ids=new Set(keep.value)
   return [...new Set(batch.value?.rows.filter(r=>ids.has(r.rowId)).map(r=>r.date.slice(0,7)))].sort().reverse()
@@ -119,11 +102,11 @@ function view(pending=false){
         </select></label>
         <label class="file">选择 CSV 账单<input type="file" accept=".csv,text/csv" :disabled="busy" @change="choose">
           <strong v-if="file">{{file.name}} · {{(file.size/1024).toFixed(1)}} KiB</strong>
-          <small>UTF-8 编码 · 最多 500 行 · 不超过 1 MiB</small>
+          <small>微信、支付宝或标准 CSV · 最多 500 行 · 不超过 1 MiB</small>
         </label>
         <a href="/sample.csv" download>下载示例账单 ↓</a>
-        <small>表头为 date,description,amount,direction。金额单位为元，方向填写 income 或 expense。</small>
-        <div><button class="primary" :disabled="busy||!file||!account">{{busy?'加载中…':'校验并预览'}}</button></div>
+        <small>支付宝可直接上传 CSV。微信 Excel 请先另存为 CSV UTF-8，无需删除账单说明。</small>
+        <div><button class="primary" :disabled="busy||!file||!account">{{busy?'加载中…':'预览账单'}}</button></div>
       </form>
       <button v-if="!accounts.length&&!busy" @click="init">重试加载账户</button>
     </article>
@@ -133,7 +116,7 @@ function view(pending=false){
         <span>已导入<b>{{result.importedCount}} 笔</b></span>
         <span>跳过<b>{{result.skippedCount}} 笔</b></span>
         <span>待分类<b>{{result.uncategorizedCount}} 笔</b></span>
-        <span>无效<b>{{batch.errors.length}} 行</b></span>
+        <span>跳过<b>{{batch.errors.length}} 行</b></span>
       </div>
       <p v-if="result.ruleClassifiedCount!=null && result.aiClassifiedCount!=null" class="breakdown">
         <strong>导入时分类</strong>
@@ -152,9 +135,9 @@ function view(pending=false){
     </article>
     <article v-else>
       <h2>{{file?.name}}</h2>
-      <p>有效 {{batch.rows.length}} 行，含 {{batch.rows.filter(r=>r.duplicate).length}} 条疑似重复。仅勾选的记录会入账。</p>
+      <p>有效 {{batch.rows.length}} 行，含 {{batch.rows.filter(r=>r.duplicate).length}} 条疑似重复。仅与已入账记录比对，不检查文件内重复。仅勾选的记录会入账。</p>
       <details v-if="batch.errors.length" open>
-        <summary>{{batch.errors.length}} 行无效，不会导入</summary>
+        <summary>{{batch.errors.length}} 行已跳过，查看原因</summary>
         <div v-for="e in batch.errors" :key="e.rowId">第 {{e.rowId}} 行 · {{e.message}}</div>
       </details>
       <div class="scroll" tabindex="0" aria-label="核对交易记录">
@@ -163,7 +146,7 @@ function view(pending=false){
           <td><input type="checkbox" v-model="keep" :value="r.rowId" :aria-label="'保留第'+r.rowId+'行'" :disabled="busy||conflict"></td>
           <td class="rownum">{{r.rowId}}</td><td>{{r.date}}</td><td>{{r.description}}</td>
           <td>{{r.direction==='income'?'+':'−'}}{{money.format(r.amountCents/100)}}</td>
-          <td :class="{warn:r.duplicate}">{{r.duplicate ? reasons.get(r.rowId) ?? '疑似重复' : '有效'}}</td>
+          <td :class="{warn:r.duplicate}">{{r.duplicate ? '账本已有匹配记录' : '有效'}}</td>
         </tr></tbody></table>
       </div>
       <p>启用 DeepSeek 时，确认后可能发送未识别交易的行号、描述及收支方向。请使用合成数据。</p>

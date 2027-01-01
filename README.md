@@ -60,7 +60,7 @@ npm run dev
 1. 前端直接对照 `docs/openapi.json` 联调，后端地址为 `http://127.0.0.1:5080`。后端更新后可用 `curl -fsS http://127.0.0.1:5080/openapi/v1.json -o docs/openapi.json` 重新导出。
 2. 请求 `POST /api/auth/login`，JSON 为 `{"username":"admin","password":"Demo123!"}`。后续携带 `Authorization: Bearer <token>`。令牌 8 小时后或进程重启时失效。
 3. `GET /api/accounts` 和 `GET /api/categories` 返回数组，使用返回的 GUID。交易列表返回 `{rows}`。按 `month=2026-12&scope=personal` 或 `scope=family` 查询。个人含本人分享的交易，家庭只含明确共享给当前家庭的交易。仅记录所有者可改分类和可见性。金额单位为整数分。
-4. 使用 [demo.csv](samples/demo.csv) 和个人 accountId 以 multipart 上传。CSV 表头为 `date,description,amount,direction`，UTF-8，金额以元计，非负且最多两位小数，单批上限 1 MiB、500 行。预览只存批次，rows 含可选行，errors 含无效行。按账户、日期、描述、金额、方向标记重复候选。首次从干净库确认可传 `{"keepRowIds":[2,3,4,5,6]}`，跳过两条重复。skippedCount 只计未选有效行。重复确认返回 409。
+4. 使用 [demo.csv](samples/demo.csv) 和个人 accountId 以 multipart 上传。支持微信另存的 UTF-8 CSV 和支付宝 CSV（含 GB18030），自动定位表头。自定义 CSV 表头为 `date,description,amount,direction`，UTF-8，金额以元计，非负且最多两位小数，单批上限 1 MiB、500 行。预览只存批次，rows 含可选行，errors 含无效行。只比对本账户已入账记录，不在文件内互相判重。微信和支付宝按平台和交易订单号匹配，旧账及缺少可靠订单号的记录无法回溯匹配。标准 CSV 按日期、描述、金额、方向比对无订单号的历史记录。首次从干净库确认可传 `{"keepRowIds":[2,3,4,5,6]}`，手动跳过第 7 行和已入账的第 8 行。skippedCount 只计未选有效行。重复确认返回 409。
 5. 交易默认私有。手动选类别时要匹配收支方向，传 `{"categoryId":null}` 恢复待分类。预算为月度总额，未设置时 limitCents 和 remainingCents 为 null。分类汇总仅含支出。演示家庭预算默认 200 元，预警线 80%，初始已用 94%。成员写家庭预算返回 403。
 6. 请求 `POST /api/ai/chat`，例如 `{"question":"2026年12月家庭餐饮支出是多少？"}`。初始结果为 120 元。只读查询支持单月总收入、总支出、结余和类别支出。范围默认个人，“本月”按服务器本地时间解析。status 为 ok、degraded、clarify 或 unsupported。界面应展示降级说明，result 为空时不显示金额。
 

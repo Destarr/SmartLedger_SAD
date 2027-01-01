@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElButton } from 'element-plus'
 import Brand from '../Brand.vue'
 import Landscape from '../Landscape.vue'
@@ -11,7 +11,7 @@ const router = useRouter()
 const session = useSession()
 const username = ref(''), name = ref(''), password = ref(''), confirmation = ref('')
 const familyName = ref(''), code = ref('')
-const joining = ref(false), visible = ref(false), busy = ref(false)
+const joining = ref(useRoute().query.mode === 'join'), visible = ref(false), busy = ref(false)
 const error = ref('')
 
 async function submit() {

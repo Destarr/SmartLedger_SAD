@@ -240,10 +240,22 @@ def run(db):
     data = (SAMPLES / "demo.csv").read_bytes()
     check("non-owner preview",preview(data,"member",404)["code"],"not_found")
     check("invalid encoding",preview(b"\xff",status=400)["code"],"invalid_input")
+    wx = ("说明\n\n交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注\n"
+          '2026-12-01 10:30:00,消费,样例店,"面包,牛奶",支出,¥8.50,零钱,支付成功,1,,/\n')
+    row = preview(wx.encode("utf-8-sig"))["rows"][0]
+    check("wechat preview", [row["rowId"], row["description"], row["amountCents"], row["direction"]],
+          [4, "面包,牛奶", 850, "expense"])
+    ali = ("账单说明\n交易时间,交易分类,交易对方,对方账号,商品说明,收/支,金额,收/付款方式,交易状态,交易订单号,商家订单号,备注,\n"
+           "2026-12-02 09:30:00,其他,示例商户,,/,收入,20.00,余额,交易成功,2,,,\n"
+           "2026-12-03 09:30:00,其他,示例商户,,转账,不计收支,20.00,余额,交易成功,3,,,\n")
+    result = preview(ali.encode("gb18030"))
+    check("alipay preview", [(r["description"], r["direction"], r["amountCents"]) for r in result["rows"]],
+          [("示例商户", "income", 2000)])
+    check("alipay excluded", [r["rowId"] for r in result["errors"]], [4])
     batch = preview(data)
     check("preview valid",len(batch["rows"]),7)
     check("invalid rows",[r["rowId"] for r in batch["errors"]],[9,10,11])
-    check("duplicates",[r["rowId"] for r in batch["rows"] if r["duplicate"]],[7,8])
+    check("duplicates",[r["rowId"] for r in batch["rows"] if r["duplicate"]],[8])
     check("preserve preview order",[r["rowId"] for r in batch["rows"]],list(range(2,9)))
     def signature(row):
         return [row[k] for k in ("date","description","amountCents","direction")]
@@ -254,7 +266,7 @@ def run(db):
     check("non-owner confirmation",confirm(batch,[2],"member",404)["code"],"not_found")
     check("invalid selection",confirm(batch,[9],status=400)["code"],"invalid_input")
     check("double selection",confirm(batch,[2,2],status=400)["code"],"invalid_input")
-    result = confirm(batch,[r["rowId"] for r in batch["rows"] if not r["duplicate"]])
+    result = confirm(batch,[2,3,4,5,6])
     report["import"] = result
     check("imported",result["importedCount"],5)
     check("skipped",result["skippedCount"],2)
@@ -284,7 +296,7 @@ def run(db):
     check("family unchanged by import",api(total+family,"member")["expenseCents"],18800)
     second = preview(data)
     check("all duplicates",sum(x["duplicate"] for x in second["rows"]),7)
-    check("both duplicate sources", [r["rowId"] for r in second["rows"]
+    check("both match ledger", [r["rowId"] for r in second["rows"]
           if r["duplicate"] and signature(r)==signature(batch["rows"][0])], [2,7])
     with ThreadPoolExecutor(2) as pool:
         codes = list(pool.map(lambda _: confirm(second,[2],status=None),range(2)))
@@ -311,6 +323,17 @@ def run(db):
         check("foreign keys",conn.execute("pragma foreign_key_check").fetchall(),[])
         check("SQLite integrity",conn.execute("pragma integrity_check").fetchone()[0],"ok")
         check("ledger row count",conn.execute("select count(*) from Transactions").fetchone()[0],23)
+    if not args.live:
+        check("no order key in preview", "orderKey" in row, False)
+        wx2 = wx.replace(",1,,/", ",2,,/")
+        pair = wx + wx2.splitlines()[-1] + "\n"
+        first = preview(pair.encode())
+        check("distinct orders in file", [r["duplicate"] for r in first["rows"]], [False,False])
+        confirm(first,[5])
+        check("only confirmed order matches", [r["duplicate"] for r in preview(pair.encode())["rows"]], [False,True])
+        check("same order edited description",preview(wx2.replace("面包","蛋糕").encode())["rows"][0]["duplicate"],True)
+        check("different platform",preview(ali.encode("gb18030"))["rows"][0]["duplicate"],False)
+        check("missing id",preview(wx2.replace(",2,,/", ",,,/").encode())["rows"][0]["duplicate"],False)
     check_membership(db)
 
 

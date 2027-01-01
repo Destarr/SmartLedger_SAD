@@ -56,6 +56,7 @@ public class Entry
     public long AmountCents { get; set; }
     public required string Direction { get; set; }
     public Guid? CategoryId { get; set; }
+    public string? OrderKey { get; set; }
     public string? CategorySource { get; set; }
     public Guid? SharedFamilyId { get; set; }
     public Guid? ImportBatchId { get; set; }
@@ -123,6 +124,9 @@ public class LedgerDb(DbContextOptions<LedgerDb> options) : DbContext(options)
     void UpgradeSchema()
     {
         using var tx = Database.BeginTransaction();
+        if (!Database.SqlQueryRaw<int>(
+                "SELECT 1 AS Value FROM pragma_table_info('Transactions') WHERE name = 'OrderKey' COLLATE NOCASE").Any())
+            Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN OrderKey TEXT NULL");
         if (!Database.SqlQueryRaw<int>(
                 "SELECT 1 AS Value FROM pragma_table_info('Transactions') WHERE name = 'CategorySource' COLLATE NOCASE").Any())
             Database.ExecuteSqlRaw("ALTER TABLE Transactions ADD COLUMN CategorySource TEXT NULL");
