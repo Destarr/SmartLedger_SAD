@@ -35,7 +35,14 @@ function move(n:number) {
     <Landscape/>
   </aside>
   <main id="top" class="dashboard">
-    <header><strong>家庭简账</strong><span>{{ session.user?.name }} · {{ session.user?.role==='admin'?'管理员':'成员' }}　<button @click="logout">退出登录</button></span></header>
+    <header>
+      <strong>家庭简账</strong>
+      <span class="identity">
+        <span class="nickname" :title="session.user?.name">{{ session.user?.name }}</span>
+        · {{ session.user?.role==='admin'?'管理员':'成员' }}
+        <button @click="logout">退出登录</button>
+      </span>
+    </header>
     <div class="toolbar">
       <h1>{{ title }}</h1>
       <div v-if="!hideFilters && !fixedScope" class="switch"><button v-for="[key,label] in [['personal','个人'],['family','家庭']]" :key="key" :aria-pressed="scope===key" @click="scope=key">{{ label }}</button></div>
@@ -48,3 +55,9 @@ function move(n:number) {
     <slot/>
   </main>
 </template>
+
+<style scoped>
+header strong,.identity button{flex:none}
+.identity{display:flex;min-width:0;align-items:center;gap:6px;white-space:nowrap}
+.nickname{overflow:hidden;text-overflow:ellipsis}
+</style>

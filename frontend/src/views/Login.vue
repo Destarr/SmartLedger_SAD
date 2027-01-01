@@ -45,7 +45,11 @@ const visible = ref(false)
         <p v-if="error" role="alert">{{ error }}</p>
         <ElButton native-type="submit" type="primary" size="large" :loading="busy">登录</ElButton>
       </form>
+      <p class="signup"><RouterLink to="/register">注册并创建家庭</RouterLink> · <RouterLink to="/register?mode=join">已有邀请码？注册加入</RouterLink></p>
       <details><summary>演示账号</summary>管理员 admin · 普通成员 member<br>演示密码 Demo123!</details>
     </section>
   </main>
 </template>
+<style scoped>
+.signup{margin-top:22px;text-align:center}
+</style>

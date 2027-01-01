@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import LedgerLayout from '../LedgerLayout.vue'
+import FamilyInvites from '../FamilyInvites.vue'
 import BudgetPanel from '../BudgetPanel.vue'
 import { useSession } from '../stores/session'
 import { api, errorText } from '../api/client'
@@ -20,6 +21,7 @@ const session = useSession()
 session.scope = 'family'
 const data = ref<{ home:Family; summary:Summary; rows:Entry[] }>()
 const error = ref('')
+const joined = ref(false)
 const fmt = new Intl.NumberFormat('zh-CN',{style:'currency',currency:'CNY'})
 const money = (value:number)=>fmt.format(value/100)
 let revision = 0
@@ -49,14 +51,19 @@ watch(()=>session.month,load,{immediate:true})
     <p v-if="error" role="alert">{{ error }} <button @click="load">重试</button></p>
     <p v-else-if="!data" role="status">正在读取家庭账本…</p>
     <template v-else>
+      <p v-if="joined" class="success joined" role="status">已加入 {{ data.home.family.name }}，个人账本已保留。</p>
       <section class="family">
         <article>
-          <h2>{{ data.home.family.name }} · {{ data.home.members.length }} 人</h2>
+          <div class="line members-heading">
+            <h2>{{ data.home.family.name }} <span>· {{ data.home.members.length }} 人</span></h2>
+            <button type="button" @click="load">刷新成员</button>
+          </div>
           <div class="member" v-for="m in data.home.members" :key="m.id">
-            <span class="avatar">{{ m.name.slice(0,1) }}</span>
+            <span class="avatar" aria-hidden="true">{{ Array.from(m.name)[0] }}</span>
             <strong>{{ m.name }}{{ m.id===session.user?.id?'（我）':'' }}</strong>
             <small>{{ m.role==='admin'?'管理员':'普通成员' }}</small>
           </div>
+          <FamilyInvites v-if="data.home.role==='admin'" :solo="data.home.members.length===1" @joined="joined=true; load()"/>
         </article>
         <article>
           <h2>本月共享收支</h2>
@@ -88,7 +95,12 @@ watch(()=>session.month,load,{immediate:true})
 </template>
 
 <style scoped>
-.family{display:grid;grid-template-columns:2fr 3fr;gap:20px}
+.family{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;align-items:start}
+.members-heading{flex-wrap:wrap}
+.members-heading span{white-space:nowrap}
+.member strong{min-width:0}
+.member small,.avatar{flex:none}
+.joined{margin-bottom:12px}
 .member,.totals{display:flex;align-items:center;gap:12px;margin-top:16px}
 .member small{margin-left:auto}
 .avatar{display:grid;place-items:center;background:#daf1e3;color:#16563f;border-radius:50%;width:34px;height:34px}

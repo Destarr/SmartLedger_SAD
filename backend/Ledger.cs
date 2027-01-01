@@ -103,12 +103,15 @@ static class Ledger
             .WithTags("SmartLedger.Api")
             .WithSummary("修正本人的交易类别，传 null 恢复待分类");
         api.MapPatch("/transactions/{id:guid}/visibility", async (LedgerDb db, Actor actor, Guid id, ChangeVisibility body) => {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            if (body.Visibility == "family") await Membership.RequireCurrentFamily(db, actor);
             var entry = await FindOwned(db, actor, id);
             entry.SharedFamilyId = body.Visibility switch {
                 "private" => null, "family" => actor.FamilyId,
                 _ => throw ApiError.Bad("visibility 仅支持 private 或 family")
             };
             await db.SaveChangesAsync();
+            await tx.CommitAsync();
             return View(entry);
         }).WithSummary("设置本人交易的家庭可见性");
         api.MapGet("/reports/summary", (LedgerDb db, Actor actor, string month, string scope = "personal") =>
@@ -117,6 +120,7 @@ static class Ledger
             BudgetFor(db, actor, month, scope, null)).WithSummary("预算用量与预警，未设置时限额为 null");
         api.MapPut("/budgets/{scope}/{month}", async (LedgerDb db, Actor actor, string scope, string month, SetBudget body) => {
             await using var tx = await db.Database.BeginTransactionAsync();
+            if (scope == "family") await Membership.RequireCurrentFamily(db, actor);
             var result = await BudgetFor(db, actor, month, scope, body);
             await tx.CommitAsync();
             return result;

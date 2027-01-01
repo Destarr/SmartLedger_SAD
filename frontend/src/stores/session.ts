@@ -35,6 +35,14 @@ export const useSession = defineStore('session', {
       const { data } = await api.post<{ token: string; user: User }>('/auth/login', { username, password })
       this.$patch(data)
     },
+    async register(body: { username: string; name: string; password: string; familyName?: string; inviteCode?: string }) {
+      const { data } = await api.post<{ token: string; user: User }>('/auth/register', body)
+      this.$patch(data)
+    },
+    async join(inviteCode: string) {
+      const { data } = await api.post<User>('/family/join', { inviteCode })
+      this.user = data
+    },
     logout() { this.$reset() }
   }
 })
